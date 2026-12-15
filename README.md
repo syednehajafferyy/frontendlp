@@ -35,6 +35,6 @@ Strict TypeScript React + Vite + Tailwind CSS + TanStack Query frontend portal f
 
 | Variable | Description |
 | --- | --- |
-| `VITE_API_BASE_URL` | Deployed LeadPulse Backend base URL (e.g., `https://<your-backend>.vercel.app/api/v1`) |
+| `VITE_API_URL` | Deployed LeadPulse Backend URL (e.g., `https://backendlp.vercel.app` or `https://backendlp.vercel.app/api/v1`; `VITE_API_BASE_URL` is also supported as an alias) |
 
 > **Cross-Origin Refresh Cookies:** The frontend Axios client sends `withCredentials: true` and stores the short-lived JWT access token strictly in memory. On separate Vercel domains, ensure the backend has `CORS_ORIGINS` set to this frontend origin and `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`.
