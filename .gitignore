@@ -7,9 +7,14 @@ dist/
 
 # Local environment files (never commit secrets)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+
+# Private keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Vercel local metadata
 .vercel

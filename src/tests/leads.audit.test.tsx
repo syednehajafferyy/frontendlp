@@ -318,5 +318,79 @@ describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email U
 
     await mounted.unmount();
   });
+
+  it('hides legacy Perf 0 / SEO 0 sentinels for Gemini-primary audits on LeadsPage and DashboardPage while preserving Lighthouse scores', async () => {
+    const geminiLead = {
+      ...MOCK_LEAD,
+      id: '33333333-3333-4333-8333-333333333331',
+      companyName: 'Gemini Audited Co',
+      domain: 'gemini-site.example.com',
+      latestAudit: {
+        ...MOCK_AUDIT_REPORT,
+        id: '44444444-4444-4444-8444-444444444441',
+        leadId: '33333333-3333-4333-8333-333333333331',
+        performanceScore: 0,
+        seoScore: 0,
+        sslValid: true,
+        rawPayload: {
+          auditEngine: 'GEMINI',
+          lighthouseMetricsMeasured: false,
+          aiAnalysis: { source: 'GEMINI_PRIMARY_AUDIT' },
+        },
+      },
+    };
+
+    const lighthouseLead = {
+      ...MOCK_LEAD,
+      id: '33333333-3333-4333-8333-333333333332',
+      companyName: 'Legacy Lighthouse Co',
+      domain: 'lighthouse-site.example.com',
+    };
+
+    vi.spyOn(leadsApi, 'listLeads').mockResolvedValue({
+      success: true,
+      data: [geminiLead, lighthouseLead],
+      meta: { total: 2, page: 1, limit: 10, totalPages: 1 },
+    });
+    vi.spyOn(authApi, 'listUsers').mockResolvedValue([makeMockUser('ADMIN')]);
+
+    // 1. Verify LeadsPage table rows
+    const leadsView = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/leads'],
+      user: makeMockUser('ADMIN'),
+      workspace: MOCK_WORKSPACE,
+    });
+    await flushAsyncUi();
+
+    const leadRows = Array.from(leadsView.container.querySelectorAll('tbody tr'));
+    const geminiRow = leadRows.find((r) => r.textContent?.includes('Gemini Audited Co'));
+    const lighthouseRow = leadRows.find((r) => r.textContent?.includes('Legacy Lighthouse Co'));
+
+    expect(geminiRow?.textContent).toContain('AI Audit · SSL OK');
+    expect(geminiRow?.textContent).not.toContain('Perf 0');
+    expect(geminiRow?.textContent).not.toContain('SEO 0');
+
+    expect(lighthouseRow?.textContent).toContain('Perf 54 · SEO 72 · SSL OK');
+    await leadsView.unmount();
+
+    // 2. Verify DashboardPage top opportunity table rows
+    const dashboardView = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/dashboard'],
+      user: makeMockUser('ADMIN'),
+      workspace: MOCK_WORKSPACE,
+    });
+    await flushAsyncUi();
+
+    const dashRows = Array.from(dashboardView.container.querySelectorAll('tbody tr'));
+    const dashGeminiRow = dashRows.find((r) => r.textContent?.includes('Gemini Audited Co'));
+    const dashLighthouseRow = dashRows.find((r) => r.textContent?.includes('Legacy Lighthouse Co'));
+
+    expect(dashGeminiRow?.textContent).toContain('AI Audit · SSL OK');
+    expect(dashGeminiRow?.textContent).not.toContain('Perf 0');
+    expect(dashGeminiRow?.textContent).not.toContain('SEO 0');
+
+    expect(dashLighthouseRow?.textContent).toContain('Perf 54 · SEO 72');
+    await dashboardView.unmount();
+  });
 });
 
