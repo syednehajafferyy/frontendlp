@@ -19,6 +19,7 @@ import type {
   RegisterInput,
   WorkspaceDto,
 } from '../types/api';
+import { hasSessionHint, setSessionHint } from '../utils/sessionHint';
 
 export interface AuthContextValue {
   readonly user: PublicUserDto | null;
@@ -51,9 +52,10 @@ export function AuthProvider({
   skipBootstrap = false,
 }: AuthProviderProps): React.JSX.Element {
   const queryClient = useQueryClient();
+  const shouldBootstrapRefresh = !skipBootstrap && hasSessionHint();
   const [user, setUser] = useState<PublicUserDto | null>(initialUser);
   const [workspace, setWorkspace] = useState<WorkspaceDto | null>(initialWorkspace);
-  const [isBootstrapping, setIsBootstrapping] = useState<boolean>(!skipBootstrap);
+  const [isBootstrapping, setIsBootstrapping] = useState<boolean>(shouldBootstrapRefresh);
   const [sessionExpiredReason, setSessionExpiredReason] = useState<string | null>(null);
 
   const hasAuthenticatedOnceRef = useRef<boolean>(initialUser !== null);
@@ -61,6 +63,7 @@ export function AuthProvider({
 
   const applySession = useCallback((session: AuthSessionDto) => {
     hasAuthenticatedOnceRef.current = true;
+    setSessionHint(true);
     setUser(session.user);
     setWorkspace(session.workspace);
     setSessionExpiredReason(null);
@@ -68,6 +71,7 @@ export function AuthProvider({
 
   const clearLocalSession = useCallback(
     (reason?: string) => {
+      setSessionHint(false);
       apiClient.clearAccessToken();
       setUser(null);
       setWorkspace(null);
@@ -105,6 +109,12 @@ export function AuthProvider({
       return;
     }
 
+    // Skip silent /auth/refresh when no prior session hint exists (avoids doomed 401 calls for logged-out visitors)
+    if (!hasSessionHint()) {
+      setIsBootstrapping(false);
+      return;
+    }
+
     if (bootstrapPromiseRef.current === null) {
       bootstrapPromiseRef.current = authApi.refresh();
     }
@@ -117,7 +127,8 @@ export function AuthProvider({
       })
       .catch(() => {
         if (!active) return;
-        // Normal unauthenticated visitor on initial page load — stay logged out quietly.
+        // Expired or missing HttpOnly cookie — clear stale hint and stay logged out cleanly.
+        setSessionHint(false);
         apiClient.clearAccessToken();
         setUser(null);
         setWorkspace(null);

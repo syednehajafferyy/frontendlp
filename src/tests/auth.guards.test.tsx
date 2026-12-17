@@ -6,6 +6,11 @@ import { billingApi } from '../api/billing.api';
 import { ApiClientError } from '../api/errors';
 import { leadsApi } from '../api/leads.api';
 import {
+  SESSION_HINT_STORAGE_KEY,
+  hasSessionHint,
+  setSessionHint,
+} from '../utils/sessionHint';
+import {
   MOCK_BILLING_SUMMARY,
   MOCK_LEAD,
   MOCK_WORKSPACE,
@@ -17,6 +22,8 @@ import {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   document.body.innerHTML = '';
 });
 
@@ -34,8 +41,24 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     await mounted.unmount();
   });
 
-  it('shows bootstrap loading state while attempting silent HttpOnly refresh on mount', async () => {
-    vi.spyOn(authApi, 'refresh').mockImplementation(
+  it('skips /auth/refresh completely for logged-out visitors without a session hint', async () => {
+    const refreshSpy = vi.spyOn(authApi, 'refresh');
+    expect(hasSessionHint()).toBe(false);
+
+    const mounted = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/dashboard'],
+      skipBootstrap: false,
+    });
+    await flushAsyncUi();
+
+    expect(refreshSpy).not.toHaveBeenCalled();
+    expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
+    await mounted.unmount();
+  });
+
+  it('shows bootstrap loading state and calls silent HttpOnly refresh on page refresh / browser restart when session hint is present', async () => {
+    setSessionHint(true);
+    const refreshSpy = vi.spyOn(authApi, 'refresh').mockImplementation(
       () => new Promise(() => undefined), // keep pending during check
     );
 
@@ -44,8 +67,70 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
       skipBootstrap: false,
     });
 
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(mounted.container.textContent).toContain('Loading workspace...');
     await mounted.unmount();
+  });
+
+  it('restores session across simulated browser restart via HttpOnly refresh, and clears stale hint when session has expired', async () => {
+    vi.spyOn(leadsApi, 'listLeads').mockResolvedValue({
+      success: true,
+      data: [MOCK_LEAD],
+      meta: { total: 1, page: 1, limit: 6, totalPages: 1 },
+    });
+
+    // 1. Simulated browser restart while HttpOnly cookie is still valid
+    setSessionHint(true);
+    const refreshOkSpy = vi.spyOn(authApi, 'refresh').mockResolvedValueOnce({
+      accessToken: 'jwt-restored-after-restart',
+      expiresInSeconds: 900,
+      user: makeMockUser('ADMIN'),
+      workspace: MOCK_WORKSPACE,
+    });
+
+    const restarted = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/dashboard'],
+      skipBootstrap: false,
+    });
+    await flushAsyncUi();
+
+    expect(refreshOkSpy).toHaveBeenCalledTimes(1);
+    expect(restarted.container.textContent).toContain('Top Opportunity Leads');
+    expect(hasSessionHint()).toBe(true);
+    // Security invariant: never persist JWTs in localStorage or sessionStorage
+    expect(JSON.stringify(window.localStorage)).not.toContain('jwt-restored-after-restart');
+    expect(window.sessionStorage.length).toBe(0);
+    await restarted.unmount();
+
+    // 2. Simulated reload after HttpOnly cookie expired (401)
+    vi.spyOn(authApi, 'refresh').mockRejectedValueOnce(
+      new ApiClientError({
+        statusCode: 401,
+        code: 'TOKEN_EXPIRED',
+        message: 'Refresh token expired',
+        requestId: 'req-expired-401',
+      }),
+    );
+
+    const expiredMount = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/dashboard'],
+      skipBootstrap: false,
+    });
+    await flushAsyncUi();
+
+    expect(hasSessionHint()).toBe(false);
+    expect(expiredMount.container.querySelector('h1')?.textContent).toBe('Sign in');
+    await expiredMount.unmount();
+
+    // 3. Subsequent visit after expiry does NOT call /auth/refresh again
+    const nextRefreshSpy = vi.spyOn(authApi, 'refresh');
+    const afterExpiryMount = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/login'],
+      skipBootstrap: false,
+    });
+    await flushAsyncUi();
+    expect(nextRefreshSpy).not.toHaveBeenCalled();
+    await afterExpiryMount.unmount();
   });
 
   it('blocks AGENT from /billing via RoleGuard and redirects to Unauthorized screen', async () => {
@@ -159,6 +244,10 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     expect(loginSpy).toHaveBeenCalledTimes(2);
     expect(mounted.container.textContent).toContain('LeadPulse Demo Agency');
     expect(mounted.container.textContent).toContain('Top Opportunity Leads');
+    expect(window.localStorage.getItem(SESSION_HINT_STORAGE_KEY)).toBe('1');
+    // Access token MUST remain strictly in memory (never in localStorage or sessionStorage)
+    expect(JSON.stringify(window.localStorage)).not.toContain('jwt-valid-login');
+    expect(window.sessionStorage.length).toBe(0);
 
     // Trigger logout button
     const signOutBtn = Array.from(mounted.container.querySelectorAll('button')).find((b) =>
@@ -172,6 +261,7 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     await flushAsyncUi();
 
     expect(logoutSpy).toHaveBeenCalledTimes(1);
+    expect(hasSessionHint()).toBe(false);
     expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
     expect(mounted.container.querySelector('#login-email')).not.toBeNull();
 

@@ -8,12 +8,9 @@ export function resolveApiBaseUrl(env: FrontendApiEnvInput): string {
   const configured = env.VITE_API_URL?.trim() || env.VITE_API_BASE_URL?.trim();
 
   if (!configured) {
-    if (env.DEV) {
-      return '/api/v1';
-    }
-    throw new Error(
-      'Missing VITE_API_URL environment variable. Configure VITE_API_URL to your deployed LeadPulse backend URL (e.g., https://backendlp.vercel.app).',
-    );
+    // Same-origin /api/v1 works through Vite dev proxy locally and vercel.json /api/:path* rewrite in production,
+    // keeping HttpOnly refresh cookies strictly first-party.
+    return '/api/v1';
   }
 
   const withoutTrailingSlash = configured.replace(/\/+$/, '');

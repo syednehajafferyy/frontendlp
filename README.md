@@ -29,12 +29,12 @@ Strict TypeScript React + Vite + Tailwind CSS + TanStack Query frontend portal f
 - **Install Command:** `npm install`
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
-- **SPA Routing:** Configured in `vercel.json` (`/(.*) -> /index.html`)
+- **Same-Origin API Proxy & SPA Routing:** Configured in `vercel.json` (`/api/:path* -> https://backendlp.vercel.app/api/:path*` with `Cache-Control: no-store, private`, followed by `/(.*) -> /index.html`).
 
-### Required Environment Variables (Vercel)
+### Environment Variables (Vercel)
 
 | Variable | Description |
 | --- | --- |
-| `VITE_API_URL` | Deployed LeadPulse Backend URL (e.g., `https://backendlp.vercel.app` or `https://backendlp.vercel.app/api/v1`; `VITE_API_BASE_URL` is also supported as an alias) |
+| `VITE_API_URL` | Set to `/api/v1` (or omit it) to use the same-origin `vercel.json` API proxy so HttpOnly refresh cookies remain strictly first-party. Set an explicit `https://...` URL only when deploying without the Vercel rewrite proxy. |
 
-> **Cross-Origin Refresh Cookies:** The frontend Axios client sends `withCredentials: true` and stores the short-lived JWT access token strictly in memory. On separate Vercel domains, ensure the backend has `CORS_ORIGINS` set to this frontend origin and `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`.
+> **First-Party Refresh Cookies:** Proxying `/api/:path*` through `vercel.json` keeps `Set-Cookie` and `Cookie` headers strictly same-origin on the frontend domain (preventing third-party cookie blocking in Chrome, Safari, Brave, Edge, and Incognito). Access tokens stay strictly in memory, and only a non-sensitive boolean session hint (`leadscope_has_session`) is stored in `localStorage`.
