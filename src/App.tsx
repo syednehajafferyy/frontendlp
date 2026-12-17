@@ -4,7 +4,7 @@ import { ProtectedRoute } from './components/guards/ProtectedRoute';
 import { RoleGuard } from './components/guards/RoleGuard';
 import { AppLayout } from './components/layout/AppLayout';
 import { ToastProvider } from './components/ui/ToastProvider';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LeadsPage } from './pages/LeadsPage';
@@ -23,6 +23,19 @@ const queryClient = new QueryClient({
   },
 });
 
+function RoleHomeRedirect(): React.JSX.Element {
+  const { user } = useAuth();
+  return <Navigate to={user?.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard'} replace />;
+}
+
+function PublicDashboardRoute(): React.JSX.Element {
+  const { user } = useAuth();
+  if (user?.role === 'ADMIN') {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  return <DashboardPage mode="public" />;
+}
+
 export function AppRoutes(): React.JSX.Element {
   return (
     <Routes>
@@ -31,11 +44,12 @@ export function AppRoutes(): React.JSX.Element {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/" element={<RoleHomeRedirect />} />
+          <Route path="/dashboard" element={<PublicDashboardRoute />} />
           <Route path="/leads" element={<LeadsPage />} />
 
-          <Route element={<RoleGuard allowedRoles={['ADMIN', 'MANAGER']} />}>
+          <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
+            <Route path="/admin/dashboard" element={<DashboardPage mode="admin" />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/team" element={<TeamPage />} />
           </Route>
@@ -44,7 +58,7 @@ export function AppRoutes(): React.JSX.Element {
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

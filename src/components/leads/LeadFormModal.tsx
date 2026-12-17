@@ -10,6 +10,7 @@ export interface LeadFormModalProps {
   readonly mode: 'create' | 'edit';
   readonly lead: LeadDto | null;
   readonly users: ReadonlyArray<PublicUserDto>;
+  readonly canAssign?: boolean;
   readonly onClose: () => void;
 }
 
@@ -20,6 +21,7 @@ export function LeadFormModal({
   mode,
   lead,
   users,
+  canAssign = true,
   onClose,
 }: LeadFormModalProps): React.JSX.Element | null {
   const { pushToast } = useToast();
@@ -82,7 +84,7 @@ export function LeadFormModal({
             domain: domain.trim(),
             contactEmail: contactEmail.trim(),
             status,
-            assignedToId: assignedToId ? assignedToId : null,
+            ...(canAssign ? { assignedToId: assignedToId ? assignedToId : null } : {}),
           },
         });
         pushToast({
@@ -170,24 +172,31 @@ export function LeadFormModal({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="lead-assignee" className="block text-xs font-medium text-neutral-700">
-                Assignee
-              </label>
-              <select
-                id="lead-assignee"
-                value={assignedToId}
-                onChange={(e) => setAssignedToId(e.target.value)}
-                className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
-              >
-                <option value="">Unassigned</option>
-                {users.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name} ({member.role})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {canAssign && (
+              <div>
+                <label
+                  htmlFor="lead-assignee"
+                  className="block text-xs font-medium text-neutral-700"
+                >
+                  Assignee (Public User)
+                </label>
+                <select
+                  id="lead-assignee"
+                  value={assignedToId}
+                  onChange={(e) => setAssignedToId(e.target.value)}
+                  className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+                >
+                  <option value="">Unassigned</option>
+                  {users
+                    .filter((member) => member.role === 'PUBLIC')
+                    .map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name} ({member.email})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
 
             {mode === 'edit' && (
               <div>

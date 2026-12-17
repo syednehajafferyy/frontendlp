@@ -517,7 +517,7 @@ describe('LeadScope v2 SEOptimer-style SEO Audit Report UI', () => {
     const mounted = await renderWithProviders(
       <AuditInspectorModal lead={lead} onClose={() => undefined} />,
       {
-        user: makeMockUser('MANAGER'),
+        user: makeMockUser('ADMIN'),
         workspace: MOCK_WORKSPACE,
       },
     );

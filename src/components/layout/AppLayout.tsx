@@ -14,24 +14,34 @@ interface NavItemConfig {
 
 const NAV_ITEMS: ReadonlyArray<NavItemConfig> = [
   {
+    to: '/admin/dashboard',
+    label: 'Admin Dashboard',
+    allowedRoles: ['ADMIN'],
+  },
+  {
     to: '/dashboard',
     label: 'Dashboard',
-    allowedRoles: ['ADMIN', 'MANAGER', 'AGENT'],
+    allowedRoles: ['PUBLIC'],
   },
   {
     to: '/leads',
     label: 'Leads & Audits',
-    allowedRoles: ['ADMIN', 'MANAGER', 'AGENT'],
+    allowedRoles: ['ADMIN'],
+  },
+  {
+    to: '/leads',
+    label: 'My Leads',
+    allowedRoles: ['PUBLIC'],
   },
   {
     to: '/billing',
     label: 'Billing',
-    allowedRoles: ['ADMIN', 'MANAGER'],
+    allowedRoles: ['ADMIN'],
   },
   {
     to: '/team',
-    label: 'Team',
-    allowedRoles: ['ADMIN', 'MANAGER'],
+    label: 'Users',
+    allowedRoles: ['ADMIN'],
   },
 ];
 
@@ -74,7 +84,10 @@ export function AppLayout(): React.JSX.Element {
         }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-neutral-200 px-5">
-          <Link to="/dashboard" className="text-base font-semibold tracking-tight text-black">
+          <Link
+            to={user?.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard'}
+            className="text-base font-semibold tracking-tight text-black"
+          >
             LeadPulse
           </Link>
           <button
@@ -90,7 +103,7 @@ export function AppLayout(): React.JSX.Element {
         <nav aria-label="Main navigation" className="flex-1 space-y-0.5 p-3">
           {visibleNavItems.map((item) => (
             <NavLink
-              key={item.to}
+              key={`${item.to}-${item.label}`}
               to={item.to}
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>

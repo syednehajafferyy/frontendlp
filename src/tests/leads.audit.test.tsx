@@ -20,15 +20,30 @@ afterEach(() => {
 });
 
 describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email UI', () => {
-  it('enforces ADMIN vs MANAGER vs AGENT UI action visibility on /leads', async () => {
+  it('enforces strict ADMIN vs PUBLIC UI permissions and inline lead assignment on /leads', async () => {
+    const publicUserTwo = {
+      ...makeMockUser('PUBLIC'),
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Second Public User',
+      email: 'second@leadpulse.local',
+    };
     vi.spyOn(leadsApi, 'listLeads').mockResolvedValue({
       success: true,
       data: [MOCK_LEAD],
       meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
     });
-    vi.spyOn(authApi, 'listUsers').mockResolvedValue([makeMockUser('ADMIN'), makeMockUser('AGENT')]);
+    vi.spyOn(authApi, 'listUsers').mockResolvedValue([
+      makeMockUser('ADMIN'),
+      makeMockUser('PUBLIC'),
+      publicUserTwo,
+    ]);
+    const assignSpy = vi.spyOn(leadsApi, 'assignLead').mockResolvedValue({
+      ...MOCK_LEAD,
+      assignedToId: publicUserTwo.id,
+      assignedTo: publicUserTwo,
+    });
 
-    // ADMIN sees Add Lead, Edit, and Delete
+    // ADMIN sees Add Lead, Edit, Delete, and inline Assign dropdown populated with PUBLIC users only
     const adminView = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/leads'],
       user: makeMockUser('ADMIN'),
@@ -36,34 +51,57 @@ describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email U
     });
     await flushAsyncUi();
     expect(adminView.container.textContent).toContain('Add Lead');
-    expect(adminView.container.querySelector('button[aria-label="Edit Acme Academy Group"]')).not.toBeNull();
-    expect(adminView.container.querySelector('button[aria-label="Delete Acme Academy Group"]')).not.toBeNull();
+    expect(
+      adminView.container.querySelector('button[aria-label="Edit Acme Academy Group"]'),
+    ).not.toBeNull();
+    expect(
+      adminView.container.querySelector('button[aria-label="Delete Acme Academy Group"]'),
+    ).not.toBeNull();
+
+    const assignSelect = adminView.container.querySelector(
+      'select[aria-label="Assign Acme Academy Group"]',
+    ) as HTMLSelectElement;
+    expect(assignSelect).not.toBeNull();
+    expect(assignSelect.textContent).toContain('Second Public User');
+    expect(assignSelect.textContent).not.toContain('Demo ADMIN');
+
+    await act(async () => {
+      assignSelect.value = publicUserTwo.id;
+      assignSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushAsyncUi();
+    expect(assignSpy).toHaveBeenCalledWith(MOCK_LEAD.id, publicUserTwo.id);
     await adminView.unmount();
 
-    // MANAGER sees Add Lead & Edit, but NO Delete
-    const managerView = await renderWithProviders(<AppRoutes />, {
+    // PUBLIC sees assigned-only banner + Audit/Email/Update, NO Add, NO Delete, NO Assign dropdown
+    const publicView = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/leads'],
-      user: makeMockUser('MANAGER'),
+      user: makeMockUser('PUBLIC'),
       workspace: MOCK_WORKSPACE,
     });
     await flushAsyncUi();
-    expect(managerView.container.textContent).toContain('Add Lead');
-    expect(managerView.container.querySelector('button[aria-label="Edit Acme Academy Group"]')).not.toBeNull();
-    expect(managerView.container.querySelector('button[aria-label="Delete Acme Academy Group"]')).toBeNull();
-    await managerView.unmount();
+    expect(publicView.container.querySelector('h1')?.textContent).toBe('My Leads');
+    expect(publicView.container.textContent).toContain('Public View:');
+    expect(publicView.container.textContent).not.toContain('Add Lead');
+    expect(
+      publicView.container.querySelector('select[aria-label="Assign Acme Academy Group"]'),
+    ).toBeNull();
+    expect(
+      publicView.container.querySelector('button[aria-label="Delete Acme Academy Group"]'),
+    ).toBeNull();
 
-    // AGENT sees assigned-only banner + Audit/Email, NO Add/Edit/Delete
-    const agentView = await renderWithProviders(<AppRoutes />, {
-      initialEntries: ['/leads'],
-      user: makeMockUser('AGENT'),
-      workspace: MOCK_WORKSPACE,
+    // Opening Update modal as PUBLIC must hide the Assignee dropdown completely
+    const updateBtn = publicView.container.querySelector(
+      'button[aria-label="Update Acme Academy Group"]',
+    ) as HTMLButtonElement;
+    expect(updateBtn).not.toBeNull();
+    await act(async () => {
+      updateBtn.click();
     });
     await flushAsyncUi();
-    expect(agentView.container.textContent).toContain('Agent View:');
-    expect(agentView.container.textContent).not.toContain('Add Lead');
-    expect(agentView.container.querySelector('button[aria-label="Edit Acme Academy Group"]')).toBeNull();
-    expect(agentView.container.querySelector('button[aria-label="Delete Acme Academy Group"]')).toBeNull();
-    await agentView.unmount();
+    expect(publicView.container.querySelector('#lead-assignee')).toBeNull();
+    expect(publicView.container.querySelector('#lead-status')).not.toBeNull();
+    await publicView.unmount();
   });
 
   it('displays loading and error states with retry when leads fetch fails', async () => {
@@ -142,7 +180,7 @@ describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email U
 
     const mounted = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/leads'],
-      user: makeMockUser('MANAGER'),
+      user: makeMockUser('ADMIN'),
       workspace: MOCK_WORKSPACE,
     });
     await flushAsyncUi();
@@ -158,7 +196,7 @@ describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email U
     });
     await flushAsyncUi();
 
-    // MANAGER sees Force Refresh toggle
+    // ADMIN sees Force Refresh toggle
     expect(mounted.container.textContent).toContain('Force Refresh (bypass 24h Redis cache)');
 
     // Click Run API Audit
@@ -282,7 +320,7 @@ describe('Leads Management, Role Permissions, Audit Inspector & Outreach Email U
 
     const mounted = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/leads'],
-      user: makeMockUser('MANAGER'),
+      user: makeMockUser('ADMIN'),
       workspace: MOCK_WORKSPACE,
     });
     await flushAsyncUi();

@@ -55,6 +55,14 @@ export function createLeadsApi(client: LeadPulseApiClient = apiClient) {
       return response.data.data;
     },
 
+    async assignLead(leadId: string, assignedToId: string | null): Promise<LeadDto> {
+      const response = await client.http.patch<ApiSuccessEnvelope<LeadDto>>(
+        `/leads/${encodeURIComponent(leadId)}/assign`,
+        { assignedToId },
+      );
+      return response.data.data;
+    },
+
     async deleteLead(leadId: string): Promise<void> {
       await client.http.delete(`/leads/${encodeURIComponent(leadId)}`);
     },

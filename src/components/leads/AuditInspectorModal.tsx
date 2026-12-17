@@ -432,7 +432,7 @@ export function AuditInspectorModal({
                     10-Category SEO Audit + Mobile/Desktop PageSpeed Insights + Gemini Executive
                     Summary (24h Redis cache)
                   </p>
-                  <Can roles={['ADMIN', 'MANAGER']}>
+                  <Can roles={['ADMIN']}>
                     <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-black">
                       <input
                         type="checkbox"

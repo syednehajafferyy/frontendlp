@@ -15,8 +15,7 @@ const LEAD_STATUS_STYLES: Readonly<Record<LeadStatus, string>> = {
 
 const ROLE_STYLES: Readonly<Record<UserRole, string>> = {
   ADMIN: 'border-black bg-black text-white',
-  MANAGER: 'border-neutral-400 bg-neutral-100 text-black',
-  AGENT: 'border-neutral-300 bg-white text-neutral-700',
+  PUBLIC: 'border-neutral-300 bg-white text-neutral-700',
 };
 
 const PLAN_STYLES: Readonly<Record<PlanTier, string>> = {

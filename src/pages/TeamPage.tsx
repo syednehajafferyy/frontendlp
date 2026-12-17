@@ -5,20 +5,18 @@ import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useCreateWorkspaceUser, useWorkspaceUsers } from '../hooks/useLeads';
-import type { UserRole } from '../types/api';
 
 export function TeamPage(): React.JSX.Element {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const canListUsers = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const isAdmin = user?.role === 'ADMIN';
 
-  const usersQuery = useWorkspaceUsers(canListUsers);
+  const usersQuery = useWorkspaceUsers(isAdmin);
   const createUser = useCreateWorkspaceUser();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('AGENT');
   const [error, setError] = useState<unknown>(null);
 
   async function handleCreateMember(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -29,15 +27,14 @@ export function TeamPage(): React.JSX.Element {
         name: name.trim(),
         email: email.trim(),
         password,
-        role,
+        role: 'PUBLIC',
       });
       setName('');
       setEmail('');
       setPassword('');
-      setRole('AGENT');
       pushToast({
         variant: 'success',
-        title: 'Member added',
+        title: 'Public user added',
         description: `${created.name} (${created.role})`,
       });
     } catch (err: unknown) {
@@ -47,25 +44,25 @@ export function TeamPage(): React.JSX.Element {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-tight text-black">Team</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-black">Users</h1>
 
       {usersQuery.isError && (
         <ErrorAlert
           error={usersQuery.error}
-          title="Could not load team members"
+          title="Could not load users"
           onRetry={() => void usersQuery.refetch()}
         />
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Members list */}
+        {/* Users list */}
         <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white lg:col-span-2">
           <div className="border-b border-neutral-200 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-black">Members</h2>
+            <h2 className="text-sm font-semibold text-black">Registered Accounts</h2>
           </div>
 
           {usersQuery.isLoading ? (
-            <div className="p-8 text-center text-sm text-neutral-500">Loading members...</div>
+            <div className="p-8 text-center text-sm text-neutral-500">Loading users...</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-neutral-200 text-left text-sm">
@@ -96,10 +93,10 @@ export function TeamPage(): React.JSX.Element {
           )}
         </div>
 
-        {/* ADMIN-only Add Member */}
+        {/* ADMIN-only Add Public User */}
         <Can roles={['ADMIN']}>
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-black">Add Member</h2>
+            <h2 className="text-sm font-semibold text-black">Add Public User</h2>
 
             {error !== null && (
               <div className="mt-4">
@@ -159,19 +156,11 @@ export function TeamPage(): React.JSX.Element {
               </div>
 
               <div>
-                <label htmlFor="team-role" className="block text-xs font-medium text-neutral-700">
-                  Role
-                </label>
-                <select
-                  id="team-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
-                >
-                  <option value="AGENT">AGENT</option>
-                  <option value="MANAGER">MANAGER</option>
-                  <option value="ADMIN">ADMIN</option>
-                </select>
+                <span className="block text-xs font-medium text-neutral-700">Role</span>
+                <div className="mt-1 flex items-center justify-between rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-700">
+                  <span className="font-medium text-black">PUBLIC</span>
+                  <span className="text-neutral-500">Single admin policy</span>
+                </div>
               </div>
 
               <button
@@ -179,7 +168,7 @@ export function TeamPage(): React.JSX.Element {
                 disabled={createUser.isPending}
                 className="w-full rounded-md bg-black px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
               >
-                {createUser.isPending ? 'Adding...' : 'Add Member'}
+                {createUser.isPending ? 'Adding...' : 'Add Public User'}
               </button>
             </form>
           </div>

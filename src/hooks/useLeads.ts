@@ -78,6 +78,22 @@ export function useUpdateLead() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: leadsQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: leadsQueryKeys.detail(variables.leadId) }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    },
+  });
+}
+
+export function useAssignLead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { readonly leadId: string; readonly assignedToId: string | null }) =>
+      leadsApi.assignLead(params.leadId, params.assignedToId),
+    onSuccess: async (_data, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.detail(variables.leadId) }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
     },
   });

@@ -5,7 +5,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 
 export function RegisterPage(): React.JSX.Element {
-  const { isAuthenticated, isBootstrapping, register } = useAuth();
+  const { user, isAuthenticated, isBootstrapping, register } = useAuth();
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
@@ -16,8 +16,8 @@ export function RegisterPage(): React.JSX.Element {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  if (!isBootstrapping && isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+  if (!isBootstrapping && isAuthenticated && user) {
+    return <Navigate to={user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard'} replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -38,7 +38,7 @@ export function RegisterPage(): React.JSX.Element {
         title: 'Workspace created',
         description: `${session.workspace.name} (${session.workspace.auditCredits} credits)`,
       });
-      navigate('/dashboard', { replace: true });
+      navigate(session.user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard', { replace: true });
     } catch (err: unknown) {
       setError(err);
     } finally {

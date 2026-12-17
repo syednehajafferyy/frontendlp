@@ -31,7 +31,7 @@ export function BillingPage(): React.JSX.Element {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isAdmin = user?.role === 'ADMIN';
-  const canViewBilling = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const canViewBilling = isAdmin;
 
   const checkoutReturnStatus = searchParams.get('status');
   const checkoutSessionId = searchParams.get('session_id');

@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext';
 
 export function UnauthorizedPage(): React.JSX.Element {
   const { user } = useAuth();
+  const homePath = user?.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
+  const leadsLabel = user?.role === 'ADMIN' ? 'Leads & Audits' : 'My Leads';
 
   return (
     <div className="mx-auto max-w-md py-16 text-center">
@@ -13,7 +15,7 @@ export function UnauthorizedPage(): React.JSX.Element {
       </p>
       <div className="mt-6 flex items-center justify-center gap-3">
         <Link
-          to="/dashboard"
+          to={homePath}
           className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
         >
           Dashboard
@@ -22,7 +24,7 @@ export function UnauthorizedPage(): React.JSX.Element {
           to="/leads"
           className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-black hover:bg-neutral-100"
         >
-          Leads &amp; Audits
+          {leadsLabel}
         </Link>
       </div>
     </div>

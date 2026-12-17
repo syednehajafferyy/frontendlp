@@ -1,4 +1,5 @@
-export type UserRole = 'ADMIN' | 'MANAGER' | 'AGENT';
+export type UserRole = 'ADMIN' | 'PUBLIC';
+export type LoginPortal = 'ADMIN' | 'PUBLIC';
 export type PlanTier = 'STARTER' | 'PRO' | 'ENTERPRISE';
 export type LeadStatus = 'NEW' | 'AUDITED' | 'CONTACTED' | 'CONVERTED';
 export type LeadSortField = 'createdAt' | 'updatedAt' | 'score' | 'companyName' | 'status';
@@ -433,13 +434,14 @@ export interface RegisterInput {
 export interface LoginInput {
   readonly email: string;
   readonly password: string;
+  readonly portal?: LoginPortal;
 }
 
 export interface CreateWorkspaceUserInput {
   readonly name: string;
   readonly email: string;
   readonly password: string;
-  readonly role: UserRole;
+  readonly role?: 'PUBLIC';
 }
 
 export interface AuditReportSummaryDto {

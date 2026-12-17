@@ -10,6 +10,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
 import {
+  useAssignLead,
   useDeleteLead,
   useLeadsList,
   useRunBulkAudit,
@@ -44,8 +45,9 @@ export function LeadsPage(): React.JSX.Element {
   const { user } = useAuth();
   const { pushToast } = useToast();
 
-  const canManageLeads = user?.role === 'ADMIN' || user?.role === 'MANAGER';
-  const canDeleteLeads = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN';
+  const canManageLeads = isAdmin;
+  const canDeleteLeads = isAdmin;
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -76,8 +78,12 @@ export function LeadsPage(): React.JSX.Element {
   });
 
   const usersQuery = useWorkspaceUsers(canManageLeads);
+  const assignLead = useAssignLead();
   const deleteLead = useDeleteLead();
   const bulkAudit = useRunBulkAudit();
+
+  const assignableUsers = (usersQuery.data ?? []).filter((member) => member.role === 'PUBLIC');
+  const [assigningLeadId, setAssigningLeadId] = useState<string | null>(null);
 
   const [formState, setFormState] = useState<{
     readonly open: boolean;
@@ -148,6 +154,32 @@ export function LeadsPage(): React.JSX.Element {
     }
   }
 
+  async function handleAssignChange(lead: LeadDto, nextAssigneeId: string): Promise<void> {
+    if (!isAdmin) return;
+    setAssigningLeadId(lead.id);
+    try {
+      const updated = await assignLead.mutateAsync({
+        leadId: lead.id,
+        assignedToId: nextAssigneeId ? nextAssigneeId : null,
+      });
+      pushToast({
+        variant: 'success',
+        title: updated.assignedTo ? 'Lead assigned' : 'Lead unassigned',
+        description: updated.assignedTo
+          ? `${updated.companyName} -> ${updated.assignedTo.name}`
+          : updated.companyName,
+      });
+    } catch (err: unknown) {
+      pushToast({
+        variant: 'error',
+        title: 'Assignment failed',
+        description: err instanceof Error ? err.message : 'Unable to assign lead.',
+      });
+    } finally {
+      setAssigningLeadId(null);
+    }
+  }
+
   async function handleConfirmDelete(): Promise<void> {
     if (!deleteTarget) return;
     try {
@@ -172,9 +204,11 @@ export function LeadsPage(): React.JSX.Element {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-semibold tracking-tight text-black">Leads &amp; Audits</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-black">
+          {isAdmin ? 'Leads & Audits' : 'My Leads'}
+        </h1>
 
-        <Can roles={['ADMIN', 'MANAGER']}>
+        <Can roles={['ADMIN']}>
           <button
             type="button"
             onClick={() => setFormState({ open: true, mode: 'create', lead: null })}
@@ -185,10 +219,11 @@ export function LeadsPage(): React.JSX.Element {
         </Can>
       </div>
 
-      {/* AGENT scope notice */}
-      {user?.role === 'AGENT' && (
+      {/* PUBLIC scope notice */}
+      {user?.role === 'PUBLIC' && (
         <div className="rounded-md border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-700">
-          <strong className="text-black">Agent View:</strong> Assigned leads only.
+          <strong className="text-black">Public View:</strong> Showing only leads assigned to your
+          account.
         </div>
       )}
 
@@ -303,7 +338,7 @@ export function LeadsPage(): React.JSX.Element {
           </div>
         </div>
 
-        {canManageLeads && usersQuery.data && usersQuery.data.length > 0 && (
+        {canManageLeads && assignableUsers.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
             <label htmlFor="leads-assignee-filter" className="text-xs font-medium text-neutral-600">
               Assignee
@@ -317,10 +352,10 @@ export function LeadsPage(): React.JSX.Element {
               }}
               className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black focus:border-black focus:outline-none"
             >
-              <option value="">All members</option>
-              {usersQuery.data.map((member) => (
+              <option value="">All public users</option>
+              {assignableUsers.map((member) => (
                 <option key={member.id} value={member.id}>
-                  {member.name} ({member.role})
+                  {member.name} ({member.email})
                 </option>
               ))}
             </select>
@@ -329,7 +364,7 @@ export function LeadsPage(): React.JSX.Element {
       </div>
 
       {/* Bulk Audit Bar */}
-      <Can roles={['ADMIN', 'MANAGER']}>
+      <Can roles={['ADMIN']}>
         {selectedLeadIds.length > 0 && (
           <div className="flex flex-col gap-3 rounded-md border border-black bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-3">
@@ -448,7 +483,26 @@ export function LeadsPage(): React.JSX.Element {
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs text-neutral-600">
-                      {lead.assignedTo ? lead.assignedTo.name : 'Unassigned'}
+                      {isAdmin ? (
+                        <select
+                          aria-label={`Assign ${lead.companyName}`}
+                          value={lead.assignedToId ?? ''}
+                          disabled={assigningLeadId === lead.id}
+                          onChange={(e) => void handleAssignChange(lead, e.target.value)}
+                          className="max-w-[180px] rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-black focus:border-black focus:outline-none disabled:opacity-50"
+                        >
+                          <option value="">Unassigned</option>
+                          {assignableUsers.map((member) => (
+                            <option key={member.id} value={member.id}>
+                              {member.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : lead.assignedTo ? (
+                        lead.assignedTo.name
+                      ) : (
+                        'Unassigned'
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
@@ -466,16 +520,16 @@ export function LeadsPage(): React.JSX.Element {
                         >
                           Email
                         </button>
-                        {canManageLeads && (
-                          <button
-                            type="button"
-                            onClick={() => setFormState({ open: true, mode: 'edit', lead })}
-                            className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100"
-                            aria-label={`Edit ${lead.companyName}`}
-                          >
-                            Edit
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setFormState({ open: true, mode: 'edit', lead })}
+                          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100"
+                          aria-label={
+                            isAdmin ? `Edit ${lead.companyName}` : `Update ${lead.companyName}`
+                          }
+                        >
+                          {isAdmin ? 'Edit' : 'Update'}
+                        </button>
                         {canDeleteLeads && (
                           <button
                             type="button"
@@ -531,7 +585,8 @@ export function LeadsPage(): React.JSX.Element {
         open={formState.open}
         mode={formState.mode}
         lead={formState.lead}
-        users={usersQuery.data ?? []}
+        users={assignableUsers}
+        canAssign={isAdmin}
         onClose={() => setFormState({ open: false, mode: 'create', lead: null })}
       />
 

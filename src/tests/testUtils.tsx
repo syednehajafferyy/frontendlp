@@ -29,14 +29,13 @@ export const MOCK_WORKSPACE: WorkspaceDto = {
 export function makeMockUser(role: UserRole): PublicUserDto {
   const idMap: Readonly<Record<UserRole, string>> = {
     ADMIN: '11111111-1111-4111-8111-111111111111',
-    MANAGER: '33333333-3333-4333-8333-333333333333',
-    AGENT: '44444444-4444-4444-8444-444444444444',
+    PUBLIC: '44444444-4444-4444-8444-444444444444',
   };
   return {
     id: idMap[role],
     workspaceId: MOCK_WORKSPACE.id,
     name: `Demo ${role}`,
-    email: `${role.toLowerCase()}@leadpulse.local`,
+    email: role === 'ADMIN' ? 'syednehajaffery.tms@gmail.com' : 'public@leadpulse.local',
     role,
     isActive: true,
     createdAt: '2026-12-09T00:00:00.000Z',
@@ -89,7 +88,7 @@ export const MOCK_LEAD: LeadDto = {
   score: 62,
   assignedToId: '44444444-4444-4444-8444-444444444444',
   createdById: '11111111-1111-4111-8111-111111111111',
-  assignedTo: makeMockUser('AGENT'),
+  assignedTo: makeMockUser('PUBLIC'),
   latestAudit: MOCK_AUDIT_REPORT,
   createdAt: '2026-12-09T12:00:00.000Z',
   updatedAt: '2026-12-10T10:00:00.000Z',

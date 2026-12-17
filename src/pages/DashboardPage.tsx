@@ -7,11 +7,16 @@ import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { useAuth } from '../context/AuthContext';
 import { formatAuditSummaryLine } from '../utils/auditReportParser';
 
-export function DashboardPage(): React.JSX.Element {
+export interface DashboardPageProps {
+  readonly mode?: 'admin' | 'public';
+}
+
+export function DashboardPage({ mode }: DashboardPageProps = {}): React.JSX.Element {
   const { user, workspace } = useAuth();
+  const isAdmin = mode ? mode === 'admin' : user?.role === 'ADMIN';
 
   const statsQuery = useQuery({
-    queryKey: ['dashboard', 'stats', user?.id, workspace?.id],
+    queryKey: ['dashboard', 'stats', user?.id, workspace?.id, isAdmin ? 'admin' : 'public'],
     queryFn: async () => {
       const [allLeads, newLeads, auditedLeads, contactedLeads, convertedLeads] = await Promise.all([
         leadsApi.listLeads({ page: 1, limit: 6, sortBy: 'score', sortOrder: 'desc' }),
@@ -41,7 +46,7 @@ export function DashboardPage(): React.JSX.Element {
       value: workspace?.auditCredits ?? 0,
     },
     {
-      label: user?.role === 'AGENT' ? 'Assigned Leads' : 'Total Leads',
+      label: isAdmin ? 'Total Leads' : 'Assigned Leads',
       value: statsQuery.isLoading ? '—' : (stats?.totalLeads ?? 0),
     },
     {
@@ -62,15 +67,23 @@ export function DashboardPage(): React.JSX.Element {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-semibold tracking-tight text-black">Dashboard</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-black">
+          {isAdmin ? 'Admin Dashboard' : 'Public Dashboard'}
+        </h1>
         <div className="flex items-center gap-2">
           <Link
             to="/leads"
             className="rounded-md bg-black px-3.5 py-2 text-xs font-medium text-white transition hover:bg-neutral-800"
           >
-            Leads &amp; Audits
+            {isAdmin ? 'Leads & Audits' : 'My Leads'}
           </Link>
-          <Can roles={['ADMIN', 'MANAGER']}>
+          <Can roles={['ADMIN']}>
+            <Link
+              to="/team"
+              className="rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-xs font-medium text-black transition hover:bg-neutral-100"
+            >
+              Users
+            </Link>
             <Link
               to="/billing"
               className="rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-xs font-medium text-black transition hover:bg-neutral-100"
@@ -101,10 +114,12 @@ export function DashboardPage(): React.JSX.Element {
         ))}
       </div>
 
-      {/* Top Opportunity Leads */}
+      {/* Top Opportunity / Assigned Leads */}
       <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
         <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-black">Top Opportunity Leads</h2>
+          <h2 className="text-sm font-semibold text-black">
+            {isAdmin ? 'Top Opportunity Leads' : 'My Assigned Leads'}
+          </h2>
           <Link
             to="/leads"
             className="text-xs font-medium text-black underline underline-offset-2 hover:text-neutral-600"
@@ -117,7 +132,9 @@ export function DashboardPage(): React.JSX.Element {
           <div className="p-8 text-center text-sm text-neutral-500">Loading leads...</div>
         ) : !stats || stats.topLeads.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-sm text-neutral-600">No leads available.</p>
+            <p className="text-sm text-neutral-600">
+              {isAdmin ? 'No leads available.' : 'No leads have been assigned to you yet.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">

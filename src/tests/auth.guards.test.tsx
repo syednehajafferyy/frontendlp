@@ -134,76 +134,104 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     await afterExpiryMount.unmount();
   });
 
-  it('blocks AGENT from /billing via RoleGuard and redirects to Unauthorized screen', async () => {
-    const mounted = await renderWithProviders(<AppRoutes />, {
-      initialEntries: ['/billing'],
-      user: makeMockUser('AGENT'),
-      workspace: MOCK_WORKSPACE,
-      skipBootstrap: true,
-    });
+  it('blocks PUBLIC user from /admin/dashboard, /billing, and /team via RoleGuard and keeps navigation free of admin links', async () => {
+    for (const adminPath of ['/admin/dashboard', '/billing', '/team']) {
+      const mounted = await renderWithProviders(<AppRoutes />, {
+        initialEntries: [adminPath],
+        user: makeMockUser('PUBLIC'),
+        workspace: MOCK_WORKSPACE,
+        skipBootstrap: true,
+      });
 
-    expect(mounted.container.textContent).toContain('Access Restricted');
-    expect(mounted.container.textContent).toContain('AGENT');
-    // AGENT navigation must not expose Billing, Team, or Swagger links
-    const navText = mounted.container.querySelector('nav')?.textContent ?? '';
-    expect(navText).toContain('Dashboard');
-    expect(navText).toContain('Leads & Audits');
-    expect(navText).not.toContain('Billing');
-    expect(navText).not.toContain('Team');
-    expect(mounted.container.textContent).not.toContain('Swagger');
-    await mounted.unmount();
+      expect(mounted.container.textContent).toContain('Access Restricted');
+      expect(mounted.container.textContent).toContain('PUBLIC');
+      const navText = mounted.container.querySelector('nav')?.textContent ?? '';
+      expect(navText).toContain('Dashboard');
+      expect(navText).toContain('My Leads');
+      expect(navText).not.toContain('Admin Dashboard');
+      expect(navText).not.toContain('Billing');
+      expect(navText).not.toContain('Users');
+      expect(mounted.container.textContent).not.toContain('Swagger');
+      await mounted.unmount();
+    }
   });
 
-  it('allows MANAGER on /billing for credit packs while hiding ADMIN-only billing console, and exposes full console to ADMIN', async () => {
+  it('redirects ADMIN from /dashboard to /admin/dashboard and exposes full Admin Billing & Users console without any Admin creation option', async () => {
+    vi.spyOn(leadsApi, 'listLeads').mockResolvedValue({
+      success: true,
+      data: [MOCK_LEAD],
+      meta: { total: 1, page: 1, limit: 6, totalPages: 1 },
+    });
     vi.spyOn(billingApi, 'getSummary').mockResolvedValue(MOCK_BILLING_SUMMARY);
     vi.spyOn(billingApi, 'listWebhooks').mockResolvedValue({
       success: true,
       data: [],
       meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
     });
+    vi.spyOn(authApi, 'listUsers').mockResolvedValue([
+      makeMockUser('ADMIN'),
+      makeMockUser('PUBLIC'),
+    ]);
 
-    const managerMounted = await renderWithProviders(<AppRoutes />, {
-      initialEntries: ['/billing'],
-      user: makeMockUser('MANAGER'),
+    const adminDash = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/dashboard'],
+      user: makeMockUser('ADMIN'),
       workspace: MOCK_WORKSPACE,
       skipBootstrap: true,
     });
     await flushAsyncUi();
+    expect(adminDash.container.querySelector('h1')?.textContent).toBe('Admin Dashboard');
+    await adminDash.unmount();
 
-    expect(managerMounted.container.textContent).toContain('Starter Audit Pack');
-    expect(managerMounted.container.textContent).not.toContain('ADMIN Billing Console');
-    await managerMounted.unmount();
-
-    const adminMounted = await renderWithProviders(<AppRoutes />, {
+    const adminBilling = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/billing'],
       user: makeMockUser('ADMIN'),
       workspace: MOCK_WORKSPACE,
       skipBootstrap: true,
     });
     await flushAsyncUi();
+    expect(adminBilling.container.textContent).toContain('Starter Audit Pack');
+    expect(adminBilling.container.textContent).toContain('ADMIN Billing Console');
+    expect(adminBilling.container.textContent).toContain('Webhook Audit Logs');
+    expect(adminBilling.container.textContent).toContain('Quota Override');
+    await adminBilling.unmount();
 
-    expect(adminMounted.container.textContent).toContain('Starter Audit Pack');
-    expect(adminMounted.container.textContent).toContain('ADMIN Billing Console');
-    expect(adminMounted.container.textContent).toContain('Webhook Audit Logs');
-    expect(adminMounted.container.textContent).toContain('Quota Override');
-    await adminMounted.unmount();
+    const adminUsers = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/team'],
+      user: makeMockUser('ADMIN'),
+      workspace: MOCK_WORKSPACE,
+      skipBootstrap: true,
+    });
+    await flushAsyncUi();
+    expect(adminUsers.container.textContent).toContain('Demo ADMIN');
+    expect(adminUsers.container.textContent).toContain('Add Public User');
+    expect(adminUsers.container.textContent).toContain('Single admin policy');
+    // Must not expose any dropdown allowing creation of another ADMIN
+    expect(adminUsers.container.querySelector('#team-role')).toBeNull();
+    await adminUsers.unmount();
   });
 
-  it('renders backend error with requestId on failed login, then navigates to Dashboard on valid login and signs out cleanly', async () => {
+  it('renders animated Admin/Public sliding pill on LoginPage, enforces Admin portal 403 error, routes Admin to Admin Dashboard, Public to Public Dashboard, and signs out cleanly', async () => {
     const loginSpy = vi
       .spyOn(authApi, 'login')
       .mockRejectedValueOnce(
         new ApiClientError({
-          statusCode: 401,
-          code: 'INVALID_CREDENTIALS',
-          message: 'Invalid email or password',
-          requestId: 'req-login-401',
+          statusCode: 403,
+          code: 'ADMIN_PORTAL_FORBIDDEN',
+          message: 'You are not authorized to access the Admin portal.',
+          requestId: 'req-admin-403',
         }),
       )
       .mockResolvedValueOnce({
-        accessToken: 'jwt-valid-login',
+        accessToken: 'jwt-valid-admin',
         expiresInSeconds: 900,
         user: makeMockUser('ADMIN'),
+        workspace: MOCK_WORKSPACE,
+      })
+      .mockResolvedValueOnce({
+        accessToken: 'jwt-valid-public',
+        expiresInSeconds: 900,
+        user: makeMockUser('PUBLIC'),
         workspace: MOCK_WORKSPACE,
       });
 
@@ -224,38 +252,63 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     const emailInput = mounted.container.querySelector('#login-email') as HTMLInputElement;
     const passInput = mounted.container.querySelector('#login-password') as HTMLInputElement;
     const form = mounted.container.querySelector('form') as HTMLFormElement;
+    const adminPill = mounted.container.querySelector('[data-testid="portal-pill-admin"]') as HTMLButtonElement;
+    const publicPill = mounted.container.querySelector('[data-testid="portal-pill-public"]') as HTMLButtonElement;
+    const slidingThumb = mounted.container.querySelector('[data-testid="portal-sliding-thumb"]') as HTMLSpanElement;
 
+    // Defaults to Public pill
+    expect(publicPill.getAttribute('aria-checked')).toBe('true');
+    expect(adminPill.getAttribute('aria-checked')).toBe('false');
+    expect(slidingThumb.className).toContain('translate-x-full');
+
+    // Slide to Admin pill
     await act(async () => {
-      setInputValue(emailInput, 'admin@leadpulse.local');
-      setInputValue(passInput, 'WrongPass123');
+      adminPill.click();
+    });
+    expect(adminPill.getAttribute('aria-checked')).toBe('true');
+    expect(slidingThumb.className).toContain('translate-x-0');
+
+    // Non-admin attempts Admin login -> receives exact 403 error message
+    await act(async () => {
+      setInputValue(emailInput, 'public@leadpulse.local');
+      setInputValue(passInput, 'PublicPass123');
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await flushAsyncUi();
 
-    expect(mounted.container.textContent).toContain('Invalid email or password');
-    expect(mounted.container.textContent).toContain('req-login-401');
+    expect(loginSpy).toHaveBeenNthCalledWith(1, {
+      email: 'public@leadpulse.local',
+      password: 'PublicPass123',
+      portal: 'ADMIN',
+    });
+    expect(mounted.container.textContent).toContain(
+      'You are not authorized to access the Admin portal.',
+    );
+    expect(mounted.container.textContent).toContain('req-admin-403');
 
-    // Now submit valid credentials
+    // Designated admin signs in via Admin pill -> lands on Admin Dashboard
     await act(async () => {
-      setInputValue(passInput, 'ValidPass123');
+      setInputValue(emailInput, 'syednehajaffery.tms@gmail.com');
+      setInputValue(passInput, 'ValidAdminPass123');
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await flushAsyncUi();
 
-    expect(loginSpy).toHaveBeenCalledTimes(2);
-    expect(mounted.container.textContent).toContain('LeadPulse Demo Agency');
+    expect(loginSpy).toHaveBeenNthCalledWith(2, {
+      email: 'syednehajaffery.tms@gmail.com',
+      password: 'ValidAdminPass123',
+      portal: 'ADMIN',
+    });
+    expect(mounted.container.querySelector('h1')?.textContent).toBe('Admin Dashboard');
     expect(mounted.container.textContent).toContain('Top Opportunity Leads');
     expect(window.localStorage.getItem(SESSION_HINT_STORAGE_KEY)).toBe('1');
-    // Access token MUST remain strictly in memory (never in localStorage or sessionStorage)
-    expect(JSON.stringify(window.localStorage)).not.toContain('jwt-valid-login');
+    expect(JSON.stringify(window.localStorage)).not.toContain('jwt-valid-admin');
     expect(window.sessionStorage.length).toBe(0);
 
-    // Trigger logout button
+    // Sign out cleanly
     const signOutBtn = Array.from(mounted.container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Sign out'),
     );
-    expect(signOutBtn).toBeDefined();
-
     await act(async () => {
       signOutBtn?.click();
     });
@@ -264,42 +317,27 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     expect(logoutSpy).toHaveBeenCalledTimes(1);
     expect(hasSessionHint()).toBe(false);
     expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
-    expect(mounted.container.querySelector('#login-email')).not.toBeNull();
+
+    // Sign in as Public user in Public mode -> lands on Public Dashboard
+    const emailInput2 = mounted.container.querySelector('#login-email') as HTMLInputElement;
+    const passInput2 = mounted.container.querySelector('#login-password') as HTMLInputElement;
+    const form2 = mounted.container.querySelector('form') as HTMLFormElement;
+    await act(async () => {
+      setInputValue(emailInput2, 'public@leadpulse.local');
+      setInputValue(passInput2, 'PublicPass123');
+      form2.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flushAsyncUi();
+
+    expect(loginSpy).toHaveBeenNthCalledWith(3, {
+      email: 'public@leadpulse.local',
+      password: 'PublicPass123',
+      portal: 'PUBLIC',
+    });
+    expect(mounted.container.querySelector('h1')?.textContent).toBe('Public Dashboard');
+    expect(mounted.container.textContent).toContain('My Assigned Leads');
 
     await mounted.unmount();
-  });
-
-  it('enforces ADMIN vs MANAGER visibility on /team and keeps navigation clean', async () => {
-    vi.spyOn(authApi, 'listUsers').mockResolvedValue([
-      makeMockUser('ADMIN'),
-      makeMockUser('MANAGER'),
-      makeMockUser('AGENT'),
-    ]);
-
-    const managerTeam = await renderWithProviders(<AppRoutes />, {
-      initialEntries: ['/team'],
-      user: makeMockUser('MANAGER'),
-      workspace: MOCK_WORKSPACE,
-      skipBootstrap: true,
-    });
-    await flushAsyncUi();
-
-    expect(managerTeam.container.textContent).toContain('Demo ADMIN');
-    expect(managerTeam.container.textContent).not.toContain('Add Member');
-    expect(managerTeam.container.textContent).not.toContain('Swagger');
-    await managerTeam.unmount();
-
-    const adminTeam = await renderWithProviders(<AppRoutes />, {
-      initialEntries: ['/team'],
-      user: makeMockUser('ADMIN'),
-      workspace: MOCK_WORKSPACE,
-      skipBootstrap: true,
-    });
-    await flushAsyncUi();
-
-    expect(adminTeam.container.textContent).toContain('Demo ADMIN');
-    expect(adminTeam.container.textContent).toContain('Add Member');
-    await adminTeam.unmount();
   });
 });
 
