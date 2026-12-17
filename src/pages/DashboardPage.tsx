@@ -5,28 +5,7 @@ import { Can } from '../components/guards/RoleGuard';
 import { CacheOriginBadge, LeadStatusBadge, ScoreBadge } from '../components/ui/Badges';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { useAuth } from '../context/AuthContext';
-import type { AuditReportSummaryDto } from '../types/api';
-
-function hasMeasuredLighthouseScores(audit: AuditReportSummaryDto): boolean {
-  const raw = audit.rawPayload;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return true;
-  }
-  if (raw.lighthouseMetricsMeasured === false || raw.auditEngine === 'GEMINI') {
-    return false;
-  }
-  const aiAnalysis = raw.aiAnalysis;
-  if (
-    aiAnalysis !== null &&
-    typeof aiAnalysis === 'object' &&
-    !Array.isArray(aiAnalysis) &&
-    'source' in aiAnalysis &&
-    aiAnalysis.source === 'GEMINI_PRIMARY_AUDIT'
-  ) {
-    return false;
-  }
-  return true;
-}
+import { formatAuditSummaryLine } from '../utils/auditReportParser';
 
 export function DashboardPage(): React.JSX.Element {
   const { user, workspace } = useAuth();
@@ -170,16 +149,7 @@ export function DashboardPage(): React.JSX.Element {
                         <div className="flex flex-wrap items-center gap-2">
                           <CacheOriginBadge fromCache={lead.latestAudit.fromCache} />
                           <span className="text-xs text-neutral-600 tabular-nums">
-                            {hasMeasuredLighthouseScores(lead.latestAudit) ? (
-                              <>
-                                Perf {lead.latestAudit.performanceScore} · SEO{' '}
-                                {lead.latestAudit.seoScore}
-                              </>
-                            ) : (
-                              <>
-                                AI Audit · {lead.latestAudit.sslValid ? 'SSL OK' : 'SSL Fail'}
-                              </>
-                            )}
+                            {formatAuditSummaryLine(lead.latestAudit)}
                           </span>
                         </div>
                       ) : (

@@ -5,42 +5,26 @@ import { useLeadDetail, useRunSingleAudit, useSendAuditEmail } from '../../hooks
 import type {
   AuditExecutionResultDto,
   AuditReportSummaryDto,
-  GeminiAnalysisStatus,
   GeminiAuditAnalysisDto,
-  GeminiAuditFindingDto,
-  GeminiFindingCategory,
-  GeminiFindingSeverity,
   LeadDto,
   SendAuditEmailResultDto,
   WebsiteContentSummaryDto,
 } from '../../types/api';
+import {
+  parseGeminiAnalysis,
+  parseRawAuditPayload,
+  parseWebsiteContentSummary,
+} from '../../utils/auditReportParser';
 import { Can } from '../guards/RoleGuard';
 import { CacheOriginBadge, LeadStatusBadge, ScoreBadge } from '../ui/Badges';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { useToast } from '../ui/ToastProvider';
+import { SeoAuditReportView } from './audit/SeoAuditReportView';
 
 export interface AuditInspectorModalProps {
   readonly lead: LeadDto | null;
   readonly initialTab?: 'audit' | 'outreach';
   readonly onClose: () => void;
-}
-
-interface ParsedPayloadDetails {
-  readonly auditEngine: 'GEMINI' | 'PAGESPEED';
-  readonly lighthouseMetricsMeasured: boolean;
-  readonly sslProtocol: string | null;
-  readonly sslIssuer: string | null;
-  readonly sslExpiresAt: string | null;
-  readonly sslDaysRemaining: number | null;
-  readonly sslError: string | null;
-  readonly finalUrl: string | null;
-  readonly httpError: string | null;
-  readonly fcp: string | null;
-  readonly lcp: string | null;
-  readonly cls: string | null;
-  readonly tbt: string | null;
-  readonly contentSnapshot: WebsiteContentSummaryDto | null;
-  readonly aiAnalysis: GeminiAuditAnalysisDto | null;
 }
 
 interface ParsedPageSpeedFallbackDetails {
@@ -78,143 +62,6 @@ function readBoolean(obj: Record<string, unknown> | null, key: string): boolean 
   return typeof val === 'boolean' ? val : null;
 }
 
-function readStringArray(obj: Record<string, unknown> | null, key: string): string[] {
-  if (!obj) return [];
-  const val = obj[key];
-  if (!Array.isArray(val)) return [];
-  return val.filter((item): item is string => typeof item === 'string');
-}
-
-function isFindingCategory(value: string): value is GeminiFindingCategory {
-  return (
-    value === 'SEO' ||
-    value === 'CONTENT' ||
-    value === 'UX' ||
-    value === 'ACCESSIBILITY' ||
-    value === 'CONVERSION' ||
-    value === 'TRUST_SECURITY' ||
-    value === 'SEO_ONPAGE' ||
-    value === 'UX_STRUCTURE'
-  );
-}
-
-function isFindingSeverity(value: string): value is GeminiFindingSeverity {
-  return value === 'HIGH' || value === 'MEDIUM' || value === 'LOW';
-}
-
-function isAnalysisStatus(value: string): value is GeminiAnalysisStatus {
-  return (
-    value === 'COMPLETED' ||
-    value === 'SKIPPED' ||
-    value === 'UNAVAILABLE' ||
-    value === 'FAILED'
-  );
-}
-
-function parseWebsiteContentSummary(raw: unknown): WebsiteContentSummaryDto | null {
-  if (!isRecord(raw)) return null;
-  const finalUrl = readString(raw, 'finalUrl');
-  const bytesRead = readNumber(raw, 'bytesRead');
-  const wordCount = readNumber(raw, 'wordCount');
-  const sufficientContent = readBoolean(raw, 'sufficientContent');
-  if (
-    finalUrl === null ||
-    bytesRead === null ||
-    wordCount === null ||
-    sufficientContent === null
-  ) {
-    return null;
-  }
-  return {
-    finalUrl,
-    httpStatus: readNumber(raw, 'httpStatus'),
-    contentType: readString(raw, 'contentType'),
-    bytesRead,
-    title: readString(raw, 'title'),
-    metaDescription: readString(raw, 'metaDescription'),
-    wordCount,
-    h1Count: readNumber(raw, 'h1Count') ?? 0,
-    h2Count: readNumber(raw, 'h2Count') ?? 0,
-    h3Count: readNumber(raw, 'h3Count') ?? 0,
-    linkCount: readNumber(raw, 'linkCount') ?? 0,
-    internalLinkCount: readNumber(raw, 'internalLinkCount') ?? 0,
-    externalLinkCount: readNumber(raw, 'externalLinkCount') ?? 0,
-    imageCount: readNumber(raw, 'imageCount') ?? 0,
-    imagesMissingAlt: readNumber(raw, 'imagesMissingAlt') ?? 0,
-    formCount: readNumber(raw, 'formCount') ?? 0,
-    hasContactForm: readBoolean(raw, 'hasContactForm') ?? false,
-    hasMailtoLink: readBoolean(raw, 'hasMailtoLink') ?? false,
-    hasTelLink: readBoolean(raw, 'hasTelLink') ?? false,
-    hasViewportMeta: readBoolean(raw, 'hasViewportMeta') ?? false,
-    hasCanonicalLink: readBoolean(raw, 'hasCanonicalLink') ?? false,
-    hasStructuredData: readBoolean(raw, 'hasStructuredData') ?? false,
-    sufficientContent,
-    insufficientReason: readString(raw, 'insufficientReason'),
-  };
-}
-
-function parseGeminiAnalysis(raw: unknown): GeminiAuditAnalysisDto | null {
-  if (!isRecord(raw)) return null;
-  const statusRaw = readString(raw, 'status');
-  const provider = readString(raw, 'provider');
-  const source = readString(raw, 'source');
-  if (
-    !statusRaw ||
-    !isAnalysisStatus(statusRaw) ||
-    provider !== 'gemini' ||
-    (source !== 'GEMINI_PRIMARY_AUDIT' && source !== 'GEMINI_CONTENT_ANALYSIS')
-  ) {
-    return null;
-  }
-
-  const rawFindings = Array.isArray(raw.findings) ? raw.findings : [];
-  const findings: GeminiAuditFindingDto[] = [];
-  for (const item of rawFindings) {
-    if (!isRecord(item)) continue;
-    const category = readString(item, 'category');
-    const severity = readString(item, 'severity');
-    const title = readString(item, 'title');
-    const evidence = readString(item, 'evidence');
-    const explanation = readString(item, 'explanation');
-    const recommendation = readString(item, 'recommendation');
-    if (
-      category &&
-      isFindingCategory(category) &&
-      severity &&
-      isFindingSeverity(severity) &&
-      title &&
-      evidence &&
-      recommendation
-    ) {
-      findings.push({
-        category,
-        severity,
-        title,
-        evidence,
-        explanation,
-        recommendation,
-      });
-    }
-  }
-
-  return {
-    status: statusRaw,
-    provider: 'gemini',
-    model: readString(raw, 'model'),
-    source,
-    disclaimer:
-      readString(raw, 'disclaimer') ??
-      'AI-generated SEO, content, UX, accessibility, and conversion assessment based on extracted website data. Not Lighthouse/PageSpeed telemetry.',
-    analyzedAt: readString(raw, 'analyzedAt'),
-    summary: readString(raw, 'summary'),
-    businessContext: readString(raw, 'businessContext'),
-    strengths: readStringArray(raw, 'strengths'),
-    findings,
-    outreachAngle: readString(raw, 'outreachAngle'),
-    error: readString(raw, 'error'),
-  };
-}
-
 function parsePageSpeedFallbackDetails(error: unknown): ParsedPageSpeedFallbackDetails | null {
   if (error === null || error === undefined) return null;
   const normalized = normalizeApiError(error);
@@ -243,56 +90,6 @@ function parsePageSpeedFallbackDetails(error: unknown): ParsedPageSpeedFallbackD
     measuredProbe,
     contentSnapshot: parseWebsiteContentSummary(raw.contentSnapshot),
     aiAnalysis,
-  };
-}
-
-function parseRawAuditPayload(raw: Record<string, unknown> | null): ParsedPayloadDetails {
-  if (!raw) {
-    return {
-      auditEngine: 'PAGESPEED',
-      lighthouseMetricsMeasured: true,
-      sslProtocol: null,
-      sslIssuer: null,
-      sslExpiresAt: null,
-      sslDaysRemaining: null,
-      sslError: null,
-      finalUrl: null,
-      httpError: null,
-      fcp: null,
-      lcp: null,
-      cls: null,
-      tbt: null,
-      contentSnapshot: null,
-      aiAnalysis: null,
-    };
-  }
-
-  const auditEngine = readString(raw, 'auditEngine') === 'GEMINI' ? 'GEMINI' : 'PAGESPEED';
-  const lighthouseFlag = readBoolean(raw, 'lighthouseMetricsMeasured');
-  const lighthouseMetricsMeasured =
-    lighthouseFlag !== null ? lighthouseFlag : auditEngine !== 'GEMINI';
-
-  const tls = isRecord(raw.tls) ? raw.tls : null;
-  const http = isRecord(raw.http) ? raw.http : null;
-  const pageSpeed = isRecord(raw.pageSpeed) ? raw.pageSpeed : null;
-  const cwv = pageSpeed && isRecord(pageSpeed.coreWebVitals) ? pageSpeed.coreWebVitals : null;
-
-  return {
-    auditEngine,
-    lighthouseMetricsMeasured,
-    sslProtocol: readString(tls, 'sslProtocol'),
-    sslIssuer: readString(tls, 'sslIssuer'),
-    sslExpiresAt: readString(tls, 'sslExpiresAt'),
-    sslDaysRemaining: readNumber(tls, 'sslDaysRemaining'),
-    sslError: readString(tls, 'sslError'),
-    finalUrl: readString(http, 'finalUrl'),
-    httpError: readString(http, 'httpError'),
-    fcp: readString(cwv, 'fcp'),
-    lcp: readString(cwv, 'lcp'),
-    cls: readString(cwv, 'cls'),
-    tbt: readString(cwv, 'tbt'),
-    contentSnapshot: parseWebsiteContentSummary(raw.contentSnapshot),
-    aiAnalysis: parseGeminiAnalysis(raw.aiAnalysis),
   };
 }
 
@@ -566,9 +363,9 @@ export function AuditInspectorModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="audit-inspector-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4"
     >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
+      <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4">
           <div className="min-w-0">
@@ -632,7 +429,8 @@ export function AuditInspectorModal({
               <div className="flex flex-col gap-3 rounded-md border border-neutral-200 bg-neutral-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-neutral-700">
-                    Measured SSL/HTTP + Website Content Extraction + Gemini AI Audit (24h Redis cache)
+                    10-Category SEO Audit + Mobile/Desktop PageSpeed Insights + Gemini Executive
+                    Summary (24h Redis cache)
                   </p>
                   <Can roles={['ADMIN', 'MANAGER']}>
                     <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-black">
@@ -746,179 +544,201 @@ export function AuditInspectorModal({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {parsedPayload.lighthouseMetricsMeasured ? (
-                      <div className="space-y-3 rounded-md border border-neutral-200 p-4">
-                        <h3 className="text-xs font-semibold text-neutral-500 uppercase">
-                          PageSpeed (Legacy Report)
-                        </h3>
-                        <ScoreProgressBar
-                          label="Performance"
-                          value={activeReport.performanceScore}
-                        />
-                        <ScoreProgressBar label="SEO" value={activeReport.seoScore} />
-                        {(parsedPayload.fcp ||
-                          parsedPayload.lcp ||
-                          parsedPayload.cls ||
-                          parsedPayload.tbt) && (
-                          <div className="grid grid-cols-2 gap-2 border-t border-neutral-200 pt-3 text-xs">
-                            <div>
-                              <span className="text-neutral-500">FCP</span>{' '}
-                              <span className="font-mono font-medium text-black">
-                                {parsedPayload.fcp ?? '—'}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-neutral-500">LCP</span>{' '}
-                              <span className="font-mono font-medium text-black">
-                                {parsedPayload.lcp ?? '—'}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-neutral-500">CLS</span>{' '}
-                              <span className="font-mono font-medium text-black">
-                                {parsedPayload.cls ?? '—'}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-neutral-500">TBT</span>{' '}
-                              <span className="font-mono font-medium text-black">
-                                {parsedPayload.tbt ?? '—'}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-3 rounded-md border border-neutral-200 p-4">
-                        <h3 className="text-xs font-semibold text-neutral-500 uppercase">
-                          Measured Website Content Signals
-                        </h3>
-                        {parsedPayload.contentSnapshot ? (
-                          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                            <div className="col-span-2">
-                              <dt className="text-neutral-500">Page Title</dt>
-                              <dd className="font-medium text-black">
-                                {parsedPayload.contentSnapshot.title ?? 'Missing <title>'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">Visible Words</dt>
-                              <dd className="font-mono font-medium text-black tabular-nums">
-                                {parsedPayload.contentSnapshot.wordCount}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">Headings (H1/H2/H3)</dt>
-                              <dd className="font-mono font-medium text-black tabular-nums">
-                                {parsedPayload.contentSnapshot.h1Count}/
-                                {parsedPayload.contentSnapshot.h2Count}/
-                                {parsedPayload.contentSnapshot.h3Count}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">Links (Int/Ext)</dt>
-                              <dd className="font-mono font-medium text-black tabular-nums">
-                                {parsedPayload.contentSnapshot.internalLinkCount}/
-                                {parsedPayload.contentSnapshot.externalLinkCount}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">Images Missing Alt</dt>
-                              <dd className="font-mono font-medium text-black tabular-nums">
-                                {parsedPayload.contentSnapshot.imagesMissingAlt}/
-                                {parsedPayload.contentSnapshot.imageCount}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">Forms / Contact</dt>
-                              <dd className="font-medium text-black">
-                                {parsedPayload.contentSnapshot.formCount} forms ·{' '}
-                                {parsedPayload.contentSnapshot.hasContactForm
-                                  ? 'Contact form'
-                                  : parsedPayload.contentSnapshot.hasMailtoLink ||
-                                      parsedPayload.contentSnapshot.hasTelLink
-                                    ? 'Email/Phone link'
-                                    : 'No contact CTA'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-neutral-500">SEO Tags</dt>
-                              <dd className="font-medium text-black">
-                                {parsedPayload.contentSnapshot.hasViewportMeta ? 'Viewport' : 'No viewport'}
-                                {' · '}
-                                {parsedPayload.contentSnapshot.hasCanonicalLink ? 'Canonical' : 'No canonical'}
-                              </dd>
-                            </div>
-                          </dl>
-                        ) : (
-                          <p className="text-xs text-neutral-600">
-                            Extracted website HTML metrics unavailable.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="space-y-3 rounded-md border border-neutral-200 p-4">
-                      <h3 className="text-xs font-semibold text-neutral-500 uppercase">
-                        Independently Measured SSL &amp; HTTP
-                      </h3>
-                      <div>
-                        <span
-                          className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${
-                            activeReport.sslValid
-                              ? 'border-black bg-black text-white'
-                              : 'border-black bg-white text-black underline'
-                          }`}
-                        >
-                          {activeReport.sslValid ? 'SSL Valid' : 'SSL Invalid'}
-                        </span>
-                      </div>
-
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                        <div>
-                          <dt className="text-neutral-500">HTTP Status</dt>
-                          <dd className="font-mono font-medium text-black">
-                            {activeReport.httpStatus ?? 'N/A'}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-neutral-500">Latency</dt>
-                          <dd className="font-mono font-medium text-black">
-                            {activeReport.responseTimeMs} ms
-                          </dd>
-                        </div>
-                        {parsedPayload.sslProtocol && (
-                          <div>
-                            <dt className="text-neutral-500">TLS</dt>
-                            <dd className="font-mono text-black">{parsedPayload.sslProtocol}</dd>
-                          </div>
-                        )}
-                        {parsedPayload.sslDaysRemaining !== null && (
-                          <div>
-                            <dt className="text-neutral-500">Cert Expiry</dt>
-                            <dd className="text-black">{parsedPayload.sslDaysRemaining} days</dd>
-                          </div>
-                        )}
-                      </dl>
-
-                      {parsedPayload.sslIssuer && (
-                        <p className="text-xs text-neutral-600">Issuer: {parsedPayload.sslIssuer}</p>
-                      )}
-                      {parsedPayload.sslError && (
-                        <p className="text-xs text-black">SSL Error: {parsedPayload.sslError}</p>
-                      )}
-                      {parsedPayload.httpError && (
-                        <p className="text-xs text-black">HTTP Error: {parsedPayload.httpError}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {parsedPayload.aiAnalysis && (
-                    <GeminiAnalysisCard
-                      analysis={parsedPayload.aiAnalysis}
-                      contentSnapshot={parsedPayload.contentSnapshot}
+                  {parsedPayload.seoAudit ? (
+                    <SeoAuditReportView
+                      report={activeReport}
+                      parsed={parsedPayload}
+                      seoAudit={parsedPayload.seoAudit}
                     />
+                  ) : (
+                    <>
+                      <div className="rounded-md border border-neutral-300 bg-neutral-50 px-3.5 py-2 text-xs text-neutral-700">
+                        <strong className="text-black">Legacy Audit Report (v{parsedPayload.scoringVersion}):</strong>{' '}
+                        Run a fresh audit with Force Refresh to generate the full v2.0.0 10-category SEO report and Mobile/Desktop PageSpeed Insights breakdown.
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        {parsedPayload.lighthouseMetricsMeasured ? (
+                          <div className="space-y-3 rounded-md border border-neutral-200 p-4">
+                            <h3 className="text-xs font-semibold text-neutral-500 uppercase">
+                              PageSpeed (Legacy Report)
+                            </h3>
+                            <ScoreProgressBar
+                              label="Performance"
+                              value={activeReport.performanceScore}
+                            />
+                            <ScoreProgressBar label="SEO" value={activeReport.seoScore} />
+                            {(parsedPayload.legacyCwv.fcp ||
+                              parsedPayload.legacyCwv.lcp ||
+                              parsedPayload.legacyCwv.cls ||
+                              parsedPayload.legacyCwv.tbt) && (
+                              <div className="grid grid-cols-2 gap-2 border-t border-neutral-200 pt-3 text-xs">
+                                <div>
+                                  <span className="text-neutral-500">FCP</span>{' '}
+                                  <span className="font-mono font-medium text-black">
+                                    {parsedPayload.legacyCwv.fcp ?? '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-neutral-500">LCP</span>{' '}
+                                  <span className="font-mono font-medium text-black">
+                                    {parsedPayload.legacyCwv.lcp ?? '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-neutral-500">CLS</span>{' '}
+                                  <span className="font-mono font-medium text-black">
+                                    {parsedPayload.legacyCwv.cls ?? '—'}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-neutral-500">TBT</span>{' '}
+                                  <span className="font-mono font-medium text-black">
+                                    {parsedPayload.legacyCwv.tbt ?? '—'}
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-3 rounded-md border border-neutral-200 p-4">
+                            <h3 className="text-xs font-semibold text-neutral-500 uppercase">
+                              Measured Website Content Signals
+                            </h3>
+                            {parsedPayload.contentSnapshot ? (
+                              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                <div className="col-span-2">
+                                  <dt className="text-neutral-500">Page Title</dt>
+                                  <dd className="font-medium text-black">
+                                    {parsedPayload.contentSnapshot.title ?? 'Missing <title>'}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">Visible Words</dt>
+                                  <dd className="font-mono font-medium text-black tabular-nums">
+                                    {parsedPayload.contentSnapshot.wordCount}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">Headings (H1/H2/H3)</dt>
+                                  <dd className="font-mono font-medium text-black tabular-nums">
+                                    {parsedPayload.contentSnapshot.h1Count}/
+                                    {parsedPayload.contentSnapshot.h2Count}/
+                                    {parsedPayload.contentSnapshot.h3Count}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">Links (Int/Ext)</dt>
+                                  <dd className="font-mono font-medium text-black tabular-nums">
+                                    {parsedPayload.contentSnapshot.internalLinkCount}/
+                                    {parsedPayload.contentSnapshot.externalLinkCount}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">Images Missing Alt</dt>
+                                  <dd className="font-mono font-medium text-black tabular-nums">
+                                    {parsedPayload.contentSnapshot.imagesMissingAlt}/
+                                    {parsedPayload.contentSnapshot.imageCount}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">Forms / Contact</dt>
+                                  <dd className="font-medium text-black">
+                                    {parsedPayload.contentSnapshot.formCount} forms ·{' '}
+                                    {parsedPayload.contentSnapshot.hasContactForm
+                                      ? 'Contact form'
+                                      : parsedPayload.contentSnapshot.hasMailtoLink ||
+                                          parsedPayload.contentSnapshot.hasTelLink
+                                        ? 'Email/Phone link'
+                                        : 'No contact CTA'}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-neutral-500">SEO Tags</dt>
+                                  <dd className="font-medium text-black">
+                                    {parsedPayload.contentSnapshot.hasViewportMeta
+                                      ? 'Viewport'
+                                      : 'No viewport'}
+                                    {' · '}
+                                    {parsedPayload.contentSnapshot.hasCanonicalLink
+                                      ? 'Canonical'
+                                      : 'No canonical'}
+                                  </dd>
+                                </div>
+                              </dl>
+                            ) : (
+                              <p className="text-xs text-neutral-600">
+                                Extracted website HTML metrics unavailable.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="space-y-3 rounded-md border border-neutral-200 p-4">
+                          <h3 className="text-xs font-semibold text-neutral-500 uppercase">
+                            Independently Measured SSL &amp; HTTP
+                          </h3>
+                          <div>
+                            <span
+                              className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${
+                                activeReport.sslValid
+                                  ? 'border-black bg-black text-white'
+                                  : 'border-black bg-white text-black underline'
+                              }`}
+                            >
+                              {activeReport.sslValid ? 'SSL Valid' : 'SSL Invalid'}
+                            </span>
+                          </div>
+
+                          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                            <div>
+                              <dt className="text-neutral-500">HTTP Status</dt>
+                              <dd className="font-mono font-medium text-black">
+                                {activeReport.httpStatus ?? 'N/A'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-500">Latency</dt>
+                              <dd className="font-mono font-medium text-black">
+                                {activeReport.responseTimeMs} ms
+                              </dd>
+                            </div>
+                            {parsedPayload.sslProtocol && (
+                              <div>
+                                <dt className="text-neutral-500">TLS</dt>
+                                <dd className="font-mono text-black">{parsedPayload.sslProtocol}</dd>
+                              </div>
+                            )}
+                            {parsedPayload.sslDaysRemaining !== null && (
+                              <div>
+                                <dt className="text-neutral-500">Cert Expiry</dt>
+                                <dd className="text-black">{parsedPayload.sslDaysRemaining} days</dd>
+                              </div>
+                            )}
+                          </dl>
+
+                          {parsedPayload.sslIssuer && (
+                            <p className="text-xs text-neutral-600">
+                              Issuer: {parsedPayload.sslIssuer}
+                            </p>
+                          )}
+                          {parsedPayload.sslError && (
+                            <p className="text-xs text-black">SSL Error: {parsedPayload.sslError}</p>
+                          )}
+                          {parsedPayload.httpError && (
+                            <p className="text-xs text-black">
+                              HTTP Error: {parsedPayload.httpError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {parsedPayload.aiAnalysis && (
+                        <GeminiAnalysisCard
+                          analysis={parsedPayload.aiAnalysis}
+                          contentSnapshot={parsedPayload.contentSnapshot}
+                        />
+                      )}
+                    </>
                   )}
 
                   {activeReport.rawPayload && (
@@ -968,7 +788,25 @@ export function AuditInspectorModal({
               ) : (
                 <div className="space-y-2 rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-700 tabular-nums">
                   <div className="flex flex-wrap gap-4">
-                    {parsedPayload.lighthouseMetricsMeasured ? (
+                    {parsedPayload.seoAudit ? (
+                      <>
+                        <span>
+                          SEO Audit{' '}
+                          <strong className="text-black">
+                            {parsedPayload.seoAudit.overallScore}/100 (Grade{' '}
+                            {parsedPayload.seoAudit.overallGrade})
+                          </strong>
+                        </span>
+                        {parsedPayload.lighthouseMetricsMeasured && (
+                          <span>
+                            Mobile Perf{' '}
+                            <strong className="text-black">
+                              {activeReport.performanceScore}/100
+                            </strong>
+                          </span>
+                        )}
+                      </>
+                    ) : parsedPayload.lighthouseMetricsMeasured ? (
                       <>
                         <span>
                           Perf{' '}

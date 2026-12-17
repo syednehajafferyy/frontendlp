@@ -41,6 +41,7 @@ export type GeminiFindingSeverity = 'HIGH' | 'MEDIUM' | 'LOW';
 export type GeminiAnalysisStatus = 'COMPLETED' | 'SKIPPED' | 'UNAVAILABLE' | 'FAILED';
 
 export interface GeminiAuditFindingDto {
+  readonly checkId?: string;
   readonly category: GeminiFindingCategory;
   readonly severity: GeminiFindingSeverity;
   readonly title: string;
@@ -49,19 +50,250 @@ export interface GeminiAuditFindingDto {
   readonly recommendation: string;
 }
 
+export interface GeminiActionPlanItemDto {
+  readonly priority: 'P1' | 'P2' | 'P3';
+  readonly title: string;
+  readonly checkIds: ReadonlyArray<string>;
+  readonly impact: 'HIGH' | 'MEDIUM' | 'LOW';
+  readonly effort: 'LOW' | 'MEDIUM' | 'HIGH';
+  readonly action: string;
+}
+
 export interface GeminiAuditAnalysisDto {
   readonly status: GeminiAnalysisStatus;
   readonly provider: 'gemini';
   readonly model: string | null;
-  readonly source: 'GEMINI_PRIMARY_AUDIT' | 'GEMINI_CONTENT_ANALYSIS';
+  readonly source:
+    | 'GEMINI_PRIMARY_AUDIT'
+    | 'GEMINI_CONTENT_ANALYSIS'
+    | 'GEMINI_GROUNDED_SUMMARY';
   readonly disclaimer: string;
   readonly analyzedAt: string | null;
   readonly summary: string | null;
   readonly businessContext: string | null;
   readonly strengths: ReadonlyArray<string>;
   readonly findings: ReadonlyArray<GeminiAuditFindingDto>;
+  readonly prioritizedActionPlan?: ReadonlyArray<GeminiActionPlanItemDto>;
   readonly outreachAngle: string | null;
   readonly error: string | null;
+}
+
+export type SeoCategoryId =
+  | 'on_page_seo'
+  | 'content_analysis'
+  | 'technical_seo'
+  | 'performance'
+  | 'images'
+  | 'links'
+  | 'mobile_usability'
+  | 'security'
+  | 'social_metadata'
+  | 'structured_data';
+
+export type SeoCheckStatus = 'PASSED' | 'WARNING' | 'FAILED' | 'NOT_TESTED';
+export type SeoCheckSeverity = 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+export type SeoCheckSource =
+  | 'HTTP_EXTRACTION'
+  | 'BROWSER_RENDERED_DOM'
+  | 'TLS_HTTP_PROBE'
+  | 'TECHNICAL_CRAWL'
+  | 'PAGESPEED_MOBILE'
+  | 'PAGESPEED_DESKTOP'
+  | 'PAGESPEED_CRUX';
+
+export type SeoGrade =
+  | 'A+'
+  | 'A'
+  | 'A-'
+  | 'B+'
+  | 'B'
+  | 'B-'
+  | 'C+'
+  | 'C'
+  | 'C-'
+  | 'D'
+  | 'F'
+  | 'N/A';
+
+export type AuditConfidenceLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface SeoAuditCheckDto {
+  readonly id: string;
+  readonly name: string;
+  readonly category: SeoCategoryId;
+  readonly status: SeoCheckStatus;
+  readonly severity: SeoCheckSeverity;
+  readonly measuredValue: string;
+  readonly expectedRule: string;
+  readonly evidence: string;
+  readonly explanation: string;
+  readonly recommendedFix: string;
+  readonly source: SeoCheckSource;
+  readonly weight: number;
+  readonly scoreRatio?: number;
+}
+
+export interface SeoCategoryScoreDto {
+  readonly id: SeoCategoryId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly weight: number;
+  readonly effectiveWeight: number;
+  readonly score: number | null;
+  readonly grade: SeoGrade;
+  readonly passedCount: number;
+  readonly warningCount: number;
+  readonly failedCount: number;
+  readonly notTestedCount: number;
+  readonly totalChecks: number;
+  readonly evaluatedChecks: number;
+}
+
+export interface SeoPointDeductionDto {
+  readonly checkId: string;
+  readonly checkName: string;
+  readonly category: SeoCategoryId;
+  readonly categoryLabel: string;
+  readonly status: 'WARNING' | 'FAILED' | 'PASSED';
+  readonly severity: SeoCheckSeverity;
+  readonly pointsDeducted: number;
+  readonly reason: string;
+}
+
+export interface SeoAuditReportDto {
+  readonly scoringVersion: string;
+  readonly overallScore: number;
+  readonly overallGrade: SeoGrade;
+  readonly totals: {
+    readonly passed: number;
+    readonly warning: number;
+    readonly failed: number;
+    readonly notTested: number;
+    readonly total: number;
+    readonly evaluated: number;
+  };
+  readonly coverage: {
+    readonly evaluatedChecks: number;
+    readonly totalChecks: number;
+    readonly checkCoveragePercent: number;
+    readonly weightCoveragePercent: number;
+    readonly confidence: AuditConfidenceLevel;
+    readonly notes: ReadonlyArray<string>;
+  };
+  readonly categories: ReadonlyArray<SeoCategoryScoreDto>;
+  readonly pointDeductions: ReadonlyArray<SeoPointDeductionDto>;
+  readonly checks: ReadonlyArray<SeoAuditCheckDto>;
+}
+
+export interface PageSpeedStrategyReportDto {
+  readonly strategy: 'mobile' | 'desktop';
+  readonly status: 'COMPLETED' | 'UNAVAILABLE' | 'FAILED';
+  readonly finalUrl: string | null;
+  readonly fetchTime: string | null;
+  readonly scores: {
+    readonly performance: number | null;
+    readonly accessibility: number | null;
+    readonly bestPractices: number | null;
+    readonly seo: number | null;
+  };
+  readonly labMetrics: {
+    readonly lcp: string | null;
+    readonly lcpMs: number | null;
+    readonly fcp: string | null;
+    readonly fcpMs: number | null;
+    readonly cls: string | null;
+    readonly clsValue: number | null;
+    readonly tbt: string | null;
+    readonly tbtMs: number | null;
+    readonly speedIndex: string | null;
+    readonly speedIndexMs: number | null;
+    readonly tti: string | null;
+    readonly ttiMs: number | null;
+    readonly ttfb: string | null;
+    readonly ttfbMs: number | null;
+  };
+  readonly fieldMetrics: {
+    readonly overallCategory: string | null;
+    readonly lcpMs: number | null;
+    readonly inpMs: number | null;
+    readonly clsValue: number | null;
+    readonly fcpMs: number | null;
+  } | null;
+  readonly oversizedImages: {
+    readonly opportunityCount: number;
+    readonly totalSavingsBytes: number;
+    readonly auditIds: ReadonlyArray<string>;
+  } | null;
+  readonly error: string | null;
+}
+
+export interface DualPageSpeedReportDto {
+  readonly status: 'COMPLETED' | 'PARTIAL' | 'UNAVAILABLE' | 'FAILED';
+  readonly apiKeyConfigured: boolean;
+  readonly targetUrl: string;
+  readonly fetchedAt: string | null;
+  readonly mobile: PageSpeedStrategyReportDto;
+  readonly desktop: PageSpeedStrategyReportDto;
+}
+
+export interface CapturedResponseHeadersDto {
+  readonly strictTransportSecurity: string | null;
+  readonly contentSecurityPolicy: string | null;
+  readonly xFrameOptions: string | null;
+  readonly xContentTypeOptions: string | null;
+  readonly referrerPolicy: string | null;
+  readonly permissionsPolicy: string | null;
+  readonly xRobotsTag: string | null;
+  readonly contentEncoding: string | null;
+  readonly cacheControl: string | null;
+  readonly server: string | null;
+}
+
+export interface HttpToHttpsRedirectDto {
+  readonly tested: boolean;
+  readonly redirectsToHttps: boolean;
+  readonly statusCode: number | null;
+  readonly location: string | null;
+  readonly error: string | null;
+}
+
+export interface TechnicalCrawlSignalsDto {
+  readonly robotsTxt: {
+    readonly tested: boolean;
+    readonly url: string;
+    readonly httpStatus: number | null;
+    readonly exists: boolean;
+    readonly blocksAllCrawlers: boolean;
+    readonly disallowedPathCount: number;
+    readonly sitemapUrls: ReadonlyArray<string>;
+    readonly error: string | null;
+  };
+  readonly sitemapXml: {
+    readonly tested: boolean;
+    readonly url: string;
+    readonly httpStatus: number | null;
+    readonly exists: boolean;
+    readonly validXml: boolean;
+    readonly sitemapType: 'urlset' | 'sitemapindex' | 'unknown';
+    readonly urlCount: number;
+    readonly error: string | null;
+  };
+  readonly sampledLinks: {
+    readonly testedCount: number;
+    readonly okCount: number;
+    readonly redirectedCount: number;
+    readonly brokenCount: number;
+    readonly unverifiedCount: number;
+    readonly items: ReadonlyArray<{
+      readonly url: string;
+      readonly linkType: 'internal' | 'external';
+      readonly statusCode: number | null;
+      readonly redirected: boolean;
+      readonly finalUrl: string | null;
+      readonly outcome: 'OK' | 'REDIRECTED' | 'BROKEN' | 'UNVERIFIED';
+      readonly note: string | null;
+    }>;
+  };
 }
 
 export interface WebsiteContentSummaryDto {
@@ -71,24 +303,72 @@ export interface WebsiteContentSummaryDto {
   readonly bytesRead: number;
   readonly title: string | null;
   readonly metaDescription: string | null;
+  readonly lang?: string | null;
   readonly wordCount: number;
+  readonly staticWordCount?: number;
+  readonly renderedWordCount?: number | null;
+  readonly mainContentWordCount?: number | null;
   readonly h1Count: number;
   readonly h2Count: number;
   readonly h3Count: number;
+  readonly h4Count?: number;
+  readonly h5Count?: number;
+  readonly h6Count?: number;
   readonly linkCount: number;
   readonly internalLinkCount: number;
   readonly externalLinkCount: number;
+  readonly nofollowLinkCount?: number;
+  readonly emptyOrInvalidLinkCount?: number;
   readonly imageCount: number;
   readonly imagesMissingAlt: number;
+  readonly imagesEmptyAlt?: number;
+  readonly imagesDescriptiveAlt?: number;
+  readonly imagesWithDimensions?: number;
+  readonly modernImageFormatCount?: number;
+  readonly legacyImageFormatCount?: number;
   readonly formCount: number;
   readonly hasContactForm: boolean;
   readonly hasMailtoLink: boolean;
   readonly hasTelLink: boolean;
   readonly hasViewportMeta: boolean;
+  readonly viewportContent?: string | null;
+  readonly viewportBlocksZoom?: boolean;
   readonly hasCanonicalLink: boolean;
+  readonly canonicalUrl?: string | null;
+  readonly metaRobots?: string | null;
   readonly hasStructuredData: boolean;
+  readonly structuredData?: {
+    readonly hasJsonLd: boolean;
+    readonly hasMicrodata: boolean;
+    readonly hasRdfa: boolean;
+    readonly jsonLdBlockCount: number;
+    readonly validJsonLdCount: number;
+    readonly invalidJsonLdCount: number;
+    readonly jsonLdErrors: ReadonlyArray<string>;
+    readonly schemaTypes: ReadonlyArray<string>;
+  };
+  readonly openGraph?: {
+    readonly title: string | null;
+    readonly description: string | null;
+    readonly image: string | null;
+    readonly url: string | null;
+    readonly type: string | null;
+  };
+  readonly twitterCard?: {
+    readonly card: string | null;
+    readonly title: string | null;
+    readonly description: string | null;
+    readonly image: string | null;
+  };
   readonly sufficientContent: boolean;
   readonly insufficientReason: string | null;
+  readonly extractionQuality?: string;
+  readonly extractionSource?: 'HTTP_STATIC' | 'BROWSER_RENDERED';
+  readonly browserFallbackUsed?: boolean;
+  readonly browserProvider?: string | null;
+  readonly domInspectable?: boolean;
+  readonly extractionWarnings?: ReadonlyArray<string>;
+  readonly uninspectableElements?: ReadonlyArray<string>;
 }
 
 export interface ApiSuccessEnvelope<T> {
