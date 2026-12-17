@@ -365,10 +365,10 @@ export function AuditInspectorModal({
       aria-labelledby="audit-inspector-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4"
     >
-      <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
+      <div className="flex max-h-[94vh] w-full max-w-5xl min-w-0 flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4">
-          <div className="min-w-0">
+        <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="audit-inspector-title" className="truncate text-base font-semibold text-black">
                 {currentLead.companyName}
@@ -376,15 +376,15 @@ export function AuditInspectorModal({
               <LeadStatusBadge status={currentLead.status} />
               <ScoreBadge score={currentLead.score} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
-              <span className="font-mono">{currentLead.domain}</span>
-              <span>{currentLead.contactEmail}</span>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-500">
+              <span className="max-w-full truncate font-mono">{currentLead.domain}</span>
+              <span className="max-w-full truncate">{currentLead.contactEmail}</span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-black"
+            className="shrink-0 rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-black"
             aria-label="Close audit inspector"
           >
             <X className="h-4 w-4" />
@@ -392,7 +392,7 @@ export function AuditInspectorModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-neutral-200 bg-neutral-50 px-5">
+        <div className="flex shrink-0 border-b border-neutral-200 bg-neutral-50 px-4 sm:px-5">
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
@@ -418,7 +418,7 @@ export function AuditInspectorModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-3.5 sm:p-5">
           {detailQuery.isError && (
             <ErrorAlert error={detailQuery.error} title="Failed to load audit history" />
           )}

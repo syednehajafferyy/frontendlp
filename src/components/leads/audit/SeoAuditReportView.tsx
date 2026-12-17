@@ -110,8 +110,8 @@ function PageSpeedStrategyColumn({
   const Icon = isMobile ? Smartphone : Monitor;
 
   return (
-    <div className="space-y-3 rounded-md border border-neutral-200 bg-white p-4">
-      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
+    <div className="min-w-0 space-y-3 rounded-md border border-neutral-200 bg-white p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-black" aria-hidden="true" />
           <h4 className="text-xs font-semibold text-black uppercase">
@@ -215,7 +215,7 @@ function PageSpeedStrategyColumn({
           </div>
         </>
       ) : (
-        <p className="text-xs text-neutral-600">
+        <p className="text-xs break-words [overflow-wrap:anywhere] text-neutral-600">
           {strategyReport.error ??
             `Google PageSpeed Insights (${strategyReport.strategy}) was unavailable for this audit.`}
         </p>
@@ -284,11 +284,11 @@ function CheckDetailRow({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={check.status} />
-            <span className="text-xs font-semibold text-black">{check.name}</span>
-            <span className="font-mono text-[10px] text-neutral-400">{check.id}</span>
+            <span className="text-xs font-semibold break-words text-black">{check.name}</span>
+            <span className="font-mono text-[10px] break-all text-neutral-400">{check.id}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-600">
-            <span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
               Measured: <strong className="text-black">{check.measuredValue}</strong>
             </span>
             <span className="text-neutral-400">·</span>
@@ -314,26 +314,26 @@ function CheckDetailRow({
       </button>
 
       {expanded && (
-        <div className="space-y-2 border-t border-neutral-100 bg-neutral-50 px-4 py-3 text-xs text-neutral-700">
+        <div className="space-y-2 border-t border-neutral-100 bg-neutral-50 px-4 py-3 text-xs text-neutral-700 [overflow-wrap:anywhere]">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold text-neutral-500 uppercase">Expected Rule</p>
-              <p className="mt-0.5 text-black">{check.expectedRule}</p>
+              <p className="mt-0.5 break-words text-black">{check.expectedRule}</p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold text-neutral-500 uppercase">
                 Verified Evidence
               </p>
-              <p className="mt-0.5 text-black">{check.evidence}</p>
+              <p className="mt-0.5 break-words text-black">{check.evidence}</p>
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-semibold text-neutral-500 uppercase">Explanation</p>
-            <p className="mt-0.5 leading-relaxed">{check.explanation}</p>
+            <p className="mt-0.5 leading-relaxed break-words">{check.explanation}</p>
           </div>
-          <div className="rounded border border-neutral-200 bg-white px-3 py-2">
+          <div className="min-w-0 rounded border border-neutral-200 bg-white px-3 py-2">
             <p className="text-[10px] font-semibold text-black uppercase">Recommended Fix</p>
-            <p className="mt-0.5 text-black">{check.recommendedFix}</p>
+            <p className="mt-0.5 break-words text-black">{check.recommendedFix}</p>
           </div>
         </div>
       )}
@@ -349,22 +349,22 @@ function GroundedGeminiPanel({
   return (
     <section
       data-testid="gemini-analysis-panel"
-      className="space-y-4 rounded-lg border-2 border-black bg-white p-4 sm:p-5"
+      className="min-w-0 space-y-4 rounded-lg border-2 border-black bg-white p-3.5 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-neutral-200 pb-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-black" aria-hidden="true" />
-            <h3 className="text-xs font-semibold tracking-wide text-black uppercase">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-start gap-1.5">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-black" aria-hidden="true" />
+            <h3 className="min-w-0 break-words text-xs font-semibold tracking-wide text-black uppercase">
               AI Executive Summary &amp; Action Plan (Gemini — Separate from Deterministic Score)
             </h3>
           </div>
-          <p className="text-[11px] text-neutral-600">
+          <p className="break-words text-[11px] text-neutral-600">
             {analysis?.disclaimer ??
               'AI synthesis is generated solely from verified audit checks and never computes or modifies SEO scores.'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {analysis?.model && (
             <span className="font-mono text-[11px] text-neutral-500">{analysis.model}</span>
           )}
@@ -375,7 +375,7 @@ function GroundedGeminiPanel({
       </div>
 
       {analysis && analysis.status === 'COMPLETED' ? (
-        <div className="space-y-4 text-xs text-neutral-800">
+        <div className="space-y-4 text-xs text-neutral-800 [overflow-wrap:anywhere]">
           {analysis.businessContext && (
             <div>
               <p className="text-[10px] font-semibold text-neutral-500 uppercase">
@@ -504,11 +504,11 @@ function GroundedGeminiPanel({
           )}
         </div>
       ) : (
-        <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
+        <div className="min-w-0 rounded-md border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 [overflow-wrap:anywhere]">
           <p className="font-medium text-black">
             AI Executive Summary was not generated for this run.
           </p>
-          <p className="mt-1">
+          <p className="mt-1 break-words">
             {analysis?.error ??
               'The deterministic 10-category SEO audit, PageSpeed Insights metrics, and technical diagnostics above remain complete and unaffected.'}
           </p>
@@ -573,9 +573,9 @@ export function SeoAuditReportView({
       : [];
 
   return (
-    <div data-testid="seo-audit-v2-report" className="space-y-5">
+    <div data-testid="seo-audit-v2-report" className="min-w-0 space-y-5">
       {/* 1. Overview & Overall Score Hero */}
-      <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 space-y-4">
+      <section className="min-w-0 rounded-lg border border-neutral-300 bg-white p-3.5 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <CacheOriginBadge fromCache={report.fromCache} />
@@ -601,7 +601,7 @@ export function SeoAuditReportView({
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
           {/* Score & Grade Hero */}
-          <div className="flex items-center gap-4 lg:col-span-5">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4 lg:col-span-5">
             <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-lg border-2 border-black bg-black text-white">
               <span className="text-2xl font-bold leading-none tabular-nums">
                 {seoAudit.overallScore}
@@ -727,8 +727,8 @@ export function SeoAuditReportView({
       </section>
 
       {/* 2. 10 Category Score Cards */}
-      <section className="space-y-2">
-        <div className="flex items-center justify-between">
+      <section className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <h3 className="text-xs font-semibold tracking-wide text-black uppercase">
             Category Scores (10 Audit Pillars)
           </h3>
@@ -848,9 +848,9 @@ export function SeoAuditReportView({
                 <button
                   type="button"
                   onClick={() => toggleCategory(cat.id)}
-                  className="flex w-full items-center justify-between gap-3 bg-neutral-50 px-4 py-3 text-left transition hover:bg-neutral-100"
+                  className="flex w-full min-w-0 items-center justify-between gap-3 bg-neutral-50 px-4 py-3 text-left transition hover:bg-neutral-100"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-black">{cat.label}</span>
                     <span className="rounded border border-neutral-300 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-black">
                       {cat.score !== null ? `${cat.score}/100 (${cat.grade})` : 'N/A'}
@@ -887,7 +887,7 @@ export function SeoAuditReportView({
       {/* 5. Technical, Security, Crawl & Extraction Details */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Security & Headers */}
-        <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4">
+        <div className="min-w-0 space-y-3 rounded-lg border border-neutral-200 bg-white p-3.5 sm:p-4">
           <div className="flex items-center gap-2 border-b border-neutral-200 pb-2">
             <Shield className="h-4 w-4 text-black" aria-hidden="true" />
             <h3 className="text-xs font-semibold text-black uppercase">
@@ -950,15 +950,15 @@ export function SeoAuditReportView({
         </div>
 
         {/* Crawlability & Extraction Telemetry */}
-        <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4">
+        <div className="min-w-0 space-y-3 rounded-lg border border-neutral-200 bg-white p-3.5 sm:p-4">
           <h3 className="border-b border-neutral-200 pb-2 text-xs font-semibold text-black uppercase">
             Crawlability, Extraction &amp; DOM Telemetry
           </h3>
           {content && (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">Visible Words</dt>
-                <dd className="font-mono font-medium text-black tabular-nums">
+                <dd className="break-words font-mono font-medium text-black tabular-nums">
                   {content.wordCount}
                   {content.staticWordCount !== undefined &&
                   content.renderedWordCount !== undefined &&
@@ -968,28 +968,28 @@ export function SeoAuditReportView({
                     : ''}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">Main Content Words</dt>
-                <dd className="font-mono font-medium text-black tabular-nums">
+                <dd className="break-words font-mono font-medium text-black tabular-nums">
                   {content.mainContentWordCount ?? 'No <main>'}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">Headings (H1/H2/H3)</dt>
                 <dd className="font-mono font-medium text-black tabular-nums">
                   {content.h1Count} / {content.h2Count} / {content.h3Count}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">Images (Alt Breakdown)</dt>
-                <dd className="font-mono text-black tabular-nums">
+                <dd className="break-words font-mono text-black tabular-nums">
                   {content.imageCount} total · {content.imagesMissingAlt} missing ·{' '}
                   {content.imagesEmptyAlt ?? 0} empty
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">robots.txt</dt>
-                <dd className="text-black">
+                <dd className="break-words text-black">
                   {tech?.robotsTxt.tested
                     ? tech.robotsTxt.exists
                       ? tech.robotsTxt.blocksAllCrawlers
@@ -999,9 +999,9 @@ export function SeoAuditReportView({
                     : 'Not tested'}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-neutral-500">XML Sitemap</dt>
-                <dd className="text-black">
+                <dd className="break-words text-black">
                   {tech?.sitemapXml.tested
                     ? tech.sitemapXml.validXml
                       ? `${tech.sitemapXml.sitemapType} (${tech.sitemapXml.urlCount} URLs)`
@@ -1043,9 +1043,11 @@ export function SeoAuditReportView({
                 {tech.sampledLinks.items.map((item) => (
                   <div
                     key={item.url}
-                    className="flex items-center justify-between gap-2 rounded bg-neutral-50 px-2 py-1"
+                    className="flex min-w-0 items-center justify-between gap-2 rounded bg-neutral-50 px-2 py-1"
                   >
-                    <span className="truncate font-mono text-neutral-700">{item.url}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-neutral-700">
+                      {item.url}
+                    </span>
                     <span className="shrink-0 font-mono text-[10px] font-semibold text-black uppercase">
                       {item.outcome}
                       {item.statusCode ? ` (${item.statusCode})` : ''}
