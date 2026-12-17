@@ -350,7 +350,7 @@ export function LeadsPage(): React.JSX.Element {
                 setAssignedToFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black focus:border-black focus:outline-none"
+              className="w-full min-w-0 max-w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black focus:border-black focus:outline-none sm:w-auto sm:max-w-xs"
             >
               <option value="">All public users</option>
               {assignableUsers.map((member) => (

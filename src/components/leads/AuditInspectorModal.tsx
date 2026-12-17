@@ -365,7 +365,7 @@ export function AuditInspectorModal({
       aria-labelledby="audit-inspector-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4"
     >
-      <div className="flex max-h-[94vh] w-full max-w-5xl min-w-0 flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
+      <div className="flex max-h-[94vh] w-full max-w-[min(64rem,calc(100vw-1rem))] min-w-0 flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl sm:max-w-[min(64rem,calc(100vw-2rem))]">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">

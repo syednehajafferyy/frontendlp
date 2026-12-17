@@ -131,7 +131,7 @@ function PageSpeedStrategyColumn({
 
       {strategyReport.status === 'COMPLETED' ? (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
             <MetricProgressBar label="Performance" value={strategyReport.scores.performance} />
             <MetricProgressBar label="Accessibility" value={strategyReport.scores.accessibility} />
             <MetricProgressBar label="Best Practices" value={strategyReport.scores.bestPractices} />
