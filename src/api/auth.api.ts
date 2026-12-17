@@ -29,6 +29,13 @@ export function createAuthApi(client: LeadPulseApiClient = apiClient) {
       return response.data.data;
     },
 
+    async checkSession(): Promise<{ readonly authenticated: boolean }> {
+      const response = await client.http.get<
+        ApiSuccessEnvelope<{ readonly authenticated: boolean }>
+      >('/auth/session');
+      return response.data.data;
+    },
+
     async refresh(): Promise<AuthSessionDto> {
       return client.refreshSession();
     },

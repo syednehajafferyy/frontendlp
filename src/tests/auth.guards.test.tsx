@@ -41,7 +41,8 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     await mounted.unmount();
   });
 
-  it('skips /auth/refresh completely for logged-out visitors without a session hint', async () => {
+  it('skips /auth/session and /auth/refresh completely for logged-out visitors without a session hint', async () => {
+    const sessionSpy = vi.spyOn(authApi, 'checkSession');
     const refreshSpy = vi.spyOn(authApi, 'refresh');
     expect(hasSessionHint()).toBe(false);
 
@@ -51,14 +52,15 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     });
     await flushAsyncUi();
 
+    expect(sessionSpy).not.toHaveBeenCalled();
     expect(refreshSpy).not.toHaveBeenCalled();
     expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
     await mounted.unmount();
   });
 
-  it('shows bootstrap loading state and calls silent HttpOnly refresh on page refresh / browser restart when session hint is present', async () => {
+  it('shows bootstrap loading state and checks GET /auth/session before calling POST /auth/refresh when session hint is present', async () => {
     setSessionHint(true);
-    const refreshSpy = vi.spyOn(authApi, 'refresh').mockImplementation(
+    const sessionSpy = vi.spyOn(authApi, 'checkSession').mockImplementation(
       () => new Promise(() => undefined), // keep pending during check
     );
 
@@ -67,12 +69,12 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
       skipBootstrap: false,
     });
 
-    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(sessionSpy).toHaveBeenCalledTimes(1);
     expect(mounted.container.textContent).toContain('Loading workspace...');
     await mounted.unmount();
   });
 
-  it('restores session across simulated browser restart via HttpOnly refresh, and clears stale hint when session has expired', async () => {
+  it('restores session across simulated browser restart via GET /auth/session + POST /auth/refresh, and clears stale hint silently without triggering 401 when cookie expired', async () => {
     vi.spyOn(leadsApi, 'listLeads').mockResolvedValue({
       success: true,
       data: [MOCK_LEAD],
@@ -81,6 +83,7 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
 
     // 1. Simulated browser restart while HttpOnly cookie is still valid
     setSessionHint(true);
+    vi.spyOn(authApi, 'checkSession').mockResolvedValueOnce({ authenticated: true });
     const refreshOkSpy = vi.spyOn(authApi, 'refresh').mockResolvedValueOnce({
       accessToken: 'jwt-restored-after-restart',
       expiresInSeconds: 900,
@@ -102,15 +105,10 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     expect(window.sessionStorage.length).toBe(0);
     await restarted.unmount();
 
-    // 2. Simulated reload after HttpOnly cookie expired (401)
-    vi.spyOn(authApi, 'refresh').mockRejectedValueOnce(
-      new ApiClientError({
-        statusCode: 401,
-        code: 'TOKEN_EXPIRED',
-        message: 'Refresh token expired',
-        requestId: 'req-expired-401',
-      }),
-    );
+    // 2. Simulated reload after HttpOnly cookie expired — GET /auth/session returns 200 { authenticated: false },
+    //    so POST /auth/refresh is NEVER called (zero 401 console error!) and stale hint is cleared.
+    vi.spyOn(authApi, 'checkSession').mockResolvedValueOnce({ authenticated: false });
+    const expiredRefreshSpy = vi.spyOn(authApi, 'refresh');
 
     const expiredMount = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/dashboard'],
@@ -118,17 +116,20 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     });
     await flushAsyncUi();
 
+    expect(expiredRefreshSpy).not.toHaveBeenCalled();
     expect(hasSessionHint()).toBe(false);
     expect(expiredMount.container.querySelector('h1')?.textContent).toBe('Sign in');
     await expiredMount.unmount();
 
-    // 3. Subsequent visit after expiry does NOT call /auth/refresh again
+    // 3. Subsequent visit after expiry calls neither /auth/session nor /auth/refresh
+    const nextSessionSpy = vi.spyOn(authApi, 'checkSession');
     const nextRefreshSpy = vi.spyOn(authApi, 'refresh');
     const afterExpiryMount = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/login'],
       skipBootstrap: false,
     });
     await flushAsyncUi();
+    expect(nextSessionSpy).not.toHaveBeenCalled();
     expect(nextRefreshSpy).not.toHaveBeenCalled();
     await afterExpiryMount.unmount();
   });

@@ -59,7 +59,7 @@ export function AuthProvider({
   const [sessionExpiredReason, setSessionExpiredReason] = useState<string | null>(null);
 
   const hasAuthenticatedOnceRef = useRef<boolean>(initialUser !== null);
-  const bootstrapPromiseRef = useRef<Promise<AuthSessionDto> | null>(null);
+  const bootstrapPromiseRef = useRef<Promise<AuthSessionDto | null> | null>(null);
 
   const applySession = useCallback((session: AuthSessionDto) => {
     hasAuthenticatedOnceRef.current = true;
@@ -116,14 +116,25 @@ export function AuthProvider({
     }
 
     if (bootstrapPromiseRef.current === null) {
-      bootstrapPromiseRef.current = authApi.refresh();
+      // Passive HTTP-200 check prevents browser 401 console errors when a prior cookie
+      // expired, was cleared, or was revoked before running POST /auth/refresh rotation.
+      bootstrapPromiseRef.current = authApi
+        .checkSession()
+        .then((status) => (status.authenticated ? authApi.refresh() : null));
     }
 
     let active = true;
     void bootstrapPromiseRef.current
       .then((session) => {
         if (!active) return;
-        applySession(session);
+        if (session) {
+          applySession(session);
+        } else {
+          setSessionHint(false);
+          apiClient.clearAccessToken();
+          setUser(null);
+          setWorkspace(null);
+        }
       })
       .catch(() => {
         if (!active) return;

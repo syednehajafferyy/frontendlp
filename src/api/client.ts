@@ -17,9 +17,21 @@ declare module 'axios' {
 const AUTH_EXEMPT_PATH_SUFFIXES: ReadonlyArray<string> = [
   '/auth/login',
   '/auth/register',
+  '/auth/session',
   '/auth/refresh',
   '/auth/logout',
 ];
+
+async function withCrossTabRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (
+    typeof navigator !== 'undefined' &&
+    'locks' in navigator &&
+    typeof navigator.locks?.request === 'function'
+  ) {
+    return navigator.locks.request('leadscope_auth_refresh', () => fn());
+  }
+  return fn();
+}
 
 function isAuthExemptRequest(url: string | undefined): boolean {
   if (!url) return false;
@@ -89,8 +101,9 @@ export function createApiClient(options: CreateApiClientOptions = {}): LeadPulse
       return inFlightRefresh;
     }
 
-    const refreshPromise = refreshHttp
-      .post<ApiSuccessEnvelope<AuthSessionDto>>('/auth/refresh')
+    const refreshPromise = withCrossTabRefreshLock(() =>
+      refreshHttp.post<ApiSuccessEnvelope<AuthSessionDto>>('/auth/refresh'),
+    )
       .then((response) => {
         const session = response.data.data;
         accessToken = session.accessToken;
