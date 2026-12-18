@@ -25,7 +25,7 @@ import type {
 } from '../types/api';
 
 export interface ParsedAuditPayload {
-  readonly auditEngine: 'LEADSCOPE_V2' | 'GEMINI' | 'PAGESPEED';
+  readonly auditEngine: 'LEADPULSE_V2' | 'GEMINI' | 'PAGESPEED';
   readonly scoringVersion: string;
   readonly isLegacyReport: boolean;
   readonly lighthouseMetricsMeasured: boolean;
@@ -752,9 +752,9 @@ export function parseRawAuditPayload(raw: Record<string, unknown> | null): Parse
 
   const engineRaw = readString(raw, 'auditEngine');
   const seoAudit = parseSeoAuditReport(raw.seoAudit);
-  const auditEngine: 'LEADSCOPE_V2' | 'GEMINI' | 'PAGESPEED' =
-    engineRaw === 'LEADSCOPE_V2' || seoAudit !== null
-      ? 'LEADSCOPE_V2'
+  const auditEngine: 'LEADPULSE_V2' | 'GEMINI' | 'PAGESPEED' =
+    engineRaw === 'LEADPULSE_V2' || seoAudit !== null
+      ? 'LEADPULSE_V2'
       : engineRaw === 'GEMINI'
         ? 'GEMINI'
         : 'PAGESPEED';
@@ -762,7 +762,7 @@ export function parseRawAuditPayload(raw: Record<string, unknown> | null): Parse
   const scoringVersion =
     readString(raw, 'scoringVersion') ??
     seoAudit?.scoringVersion ??
-    (auditEngine === 'LEADSCOPE_V2' ? '2.0.0' : '1.0-legacy');
+    (auditEngine === 'LEADPULSE_V2' ? '2.0.0' : '1.0-legacy');
 
   const lighthouseFlag = readBoolean(raw, 'lighthouseMetricsMeasured');
   const lighthouseMetricsMeasured =
@@ -776,7 +776,7 @@ export function parseRawAuditPayload(raw: Record<string, unknown> | null): Parse
   return {
     auditEngine,
     scoringVersion,
-    isLegacyReport: auditEngine !== 'LEADSCOPE_V2',
+    isLegacyReport: auditEngine !== 'LEADPULSE_V2',
     lighthouseMetricsMeasured,
     auditedAt: readString(raw, 'auditedAt'),
     hostname: readString(raw, 'hostname'),
@@ -812,7 +812,7 @@ export function formatAuditSummaryLine(audit: AuditReportSummaryDto): string {
   const parsed = parseRawAuditPayload(audit.rawPayload);
   const sslText = audit.sslValid ? 'SSL OK' : 'SSL Fail';
 
-  if (parsed.auditEngine === 'LEADSCOPE_V2' && parsed.seoAudit) {
+  if (parsed.auditEngine === 'LEADPULSE_V2' && parsed.seoAudit) {
     const mobilePerf =
       parsed.pageSpeed?.mobile.status === 'COMPLETED'
         ? parsed.pageSpeed.mobile.scores.performance

@@ -5,7 +5,7 @@
  *
  * SECURITY: Never stores access tokens, refresh tokens, user IDs, or credentials.
  */
-export const SESSION_HINT_STORAGE_KEY = 'leadscope_has_session' as const;
+export const SESSION_HINT_STORAGE_KEY = 'leadpulse_has_session' as const;
 
 export function hasSessionHint(): boolean {
   try {

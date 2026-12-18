@@ -28,7 +28,7 @@ async function withCrossTabRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
     'locks' in navigator &&
     typeof navigator.locks?.request === 'function'
   ) {
-    return navigator.locks.request('leadscope_auth_refresh', () => fn());
+    return navigator.locks.request('leadpulse_auth_refresh', () => fn());
   }
   return fn();
 }

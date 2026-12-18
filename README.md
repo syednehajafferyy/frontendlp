@@ -37,4 +37,4 @@ Strict TypeScript React + Vite + Tailwind CSS + TanStack Query frontend portal f
 | --- | --- |
 | `VITE_API_URL` | Set to `/api/v1` (or omit it) to use the same-origin `vercel.json` API proxy so HttpOnly refresh cookies remain strictly first-party. Set an explicit `https://...` URL only when deploying without the Vercel rewrite proxy. |
 
-> **First-Party Refresh Cookies:** Proxying `/api/:path*` through `vercel.json` keeps `Set-Cookie` and `Cookie` headers strictly same-origin on the frontend domain (preventing third-party cookie blocking in Chrome, Safari, Brave, Edge, and Incognito). Access tokens stay strictly in memory, and only a non-sensitive boolean session hint (`leadscope_has_session`) is stored in `localStorage`.
+> **First-Party Refresh Cookies:** Proxying `/api/:path*` through `vercel.json` keeps `Set-Cookie` and `Cookie` headers strictly same-origin on the frontend domain (preventing third-party cookie blocking in Chrome, Safari, Brave, Edge, and Incognito). Access tokens stay strictly in memory, and only a non-sensitive boolean session hint (`leadpulse_has_session`) is stored in `localStorage`.

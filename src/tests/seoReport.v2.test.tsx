@@ -207,7 +207,7 @@ function createV2Report(overrides?: {
     fromCache: false,
     executedAt: '2026-12-17T08:00:10.000Z',
     rawPayload: {
-      auditEngine: 'LEADSCOPE_V2',
+      auditEngine: 'LEADPULSE_V2',
       scoringVersion: '2.0.0',
       lighthouseMetricsMeasured: !overrides?.pageSpeedUnavailable,
       hostname: 'enterprise.example',
@@ -448,7 +448,7 @@ function createV2Report(overrides?: {
   };
 }
 
-describe('LeadScope v2 SEOptimer-style SEO Audit Report UI', () => {
+describe('LeadPulse v2 SEOptimer-style SEO Audit Report UI', () => {
   it('renders full v2 report with score/grade, category cards, Mobile/Desktop PageSpeed, deductions, and separate Gemini panel', async () => {
     const v2Report = createV2Report();
     const lead: LeadDto = {
