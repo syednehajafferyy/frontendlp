@@ -6,6 +6,7 @@ import type {
   LoginInput,
   PublicUserDto,
   RegisterInput,
+  UpdateWorkspaceUserInput,
 } from '../types/api';
 import { apiClient, type LeadPulseApiClient } from './client';
 
@@ -63,6 +64,18 @@ export function createAuthApi(client: LeadPulseApiClient = apiClient) {
     async createUser(input: CreateWorkspaceUserInput): Promise<PublicUserDto> {
       const response = await client.http.post<ApiSuccessEnvelope<PublicUserDto>>('/users', input);
       return response.data.data;
+    },
+
+    async updateUser(userId: string, input: UpdateWorkspaceUserInput): Promise<PublicUserDto> {
+      const response = await client.http.patch<ApiSuccessEnvelope<PublicUserDto>>(
+        `/users/${encodeURIComponent(userId)}`,
+        input,
+      );
+      return response.data.data;
+    },
+
+    async deleteUser(userId: string): Promise<void> {
+      await client.http.delete(`/users/${encodeURIComponent(userId)}`);
     },
   };
 }

@@ -444,6 +444,12 @@ export interface CreateWorkspaceUserInput {
   readonly role?: 'PUBLIC';
 }
 
+export interface UpdateWorkspaceUserInput {
+  readonly name?: string;
+  readonly email?: string;
+  readonly password?: string;
+}
+
 export interface AuditReportSummaryDto {
   readonly id: string;
   readonly leadId: string;

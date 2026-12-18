@@ -196,6 +196,12 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     expect(adminBilling.container.textContent).toContain('Quota Override');
     await adminBilling.unmount();
 
+    const updateSpy = vi.spyOn(authApi, 'updateUser').mockResolvedValue({
+      ...makeMockUser('PUBLIC'),
+      name: 'Updated Public',
+    });
+    const deleteSpy = vi.spyOn(authApi, 'deleteUser').mockResolvedValue(undefined);
+
     const adminUsers = await renderWithProviders(<AppRoutes />, {
       initialEntries: ['/team'],
       user: makeMockUser('ADMIN'),
@@ -208,6 +214,50 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     expect(adminUsers.container.textContent).toContain('Single admin policy');
     // Must not expose any dropdown allowing creation of another ADMIN
     expect(adminUsers.container.querySelector('#team-role')).toBeNull();
+
+    // Admin has Edit on all rows, Delete ONLY on PUBLIC rows (never ADMIN)
+    expect(adminUsers.container.querySelector('button[aria-label="Edit Demo ADMIN"]')).not.toBeNull();
+    expect(adminUsers.container.querySelector('button[aria-label="Delete Demo ADMIN"]')).toBeNull();
+    const editPublicBtn = adminUsers.container.querySelector(
+      'button[aria-label="Edit Demo PUBLIC"]',
+    ) as HTMLButtonElement;
+    const deletePublicBtn = adminUsers.container.querySelector(
+      'button[aria-label="Delete Demo PUBLIC"]',
+    ) as HTMLButtonElement;
+    expect(editPublicBtn).not.toBeNull();
+    expect(deletePublicBtn).not.toBeNull();
+
+    // Open Edit modal & submit updated name
+    await act(async () => {
+      editPublicBtn.click();
+    });
+    await flushAsyncUi();
+    const editNameInput = adminUsers.container.querySelector('#edit-user-name') as HTMLInputElement;
+    const editForm = editNameInput.closest('form') as HTMLFormElement;
+    await act(async () => {
+      setInputValue(editNameInput, 'Updated Public');
+      editForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flushAsyncUi();
+    expect(updateSpy).toHaveBeenCalledWith(makeMockUser('PUBLIC').id, {
+      name: 'Updated Public',
+      email: 'public@leadpulse.local',
+    });
+
+    // Open Delete confirmation modal & confirm deletion
+    await act(async () => {
+      deletePublicBtn.click();
+    });
+    await flushAsyncUi();
+    const confirmDeleteBtn = Array.from(adminUsers.container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Delete' && b.closest('[role="dialog"]'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      confirmDeleteBtn.click();
+    });
+    await flushAsyncUi();
+    expect(deleteSpy).toHaveBeenCalledWith(makeMockUser('PUBLIC').id);
+
     await adminUsers.unmount();
   });
 

@@ -9,6 +9,7 @@ import type {
   ListLeadsParams,
   SendAuditEmailInput,
   UpdateLeadInput,
+  UpdateWorkspaceUserInput,
 } from '../types/api';
 
 export const leadsQueryKeys = {
@@ -55,6 +56,35 @@ export function useCreateWorkspaceUser() {
     mutationFn: (input: CreateWorkspaceUserInput) => authApi.createUser(input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: leadsQueryKeys.users() });
+    },
+  });
+}
+
+export function useUpdateWorkspaceUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { readonly userId: string; readonly input: UpdateWorkspaceUserInput }) =>
+      authApi.updateUser(params.userId, params.input),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.users() }),
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteWorkspaceUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => authApi.deleteUser(userId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.users() }),
+        queryClient.invalidateQueries({ queryKey: leadsQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
     },
   });
 }
